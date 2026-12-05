@@ -160,7 +160,10 @@ jobs:
     if: >-
       always() && needs.contract.result == 'success' &&
       needs.contract.outputs.publish == 'true' && needs.validate.result == 'success'
-    runs-on: switchyard-production
+    # Almaz's runner (almaz-docker-01) sits beside Gitea, so the push below can
+    # reach the registry directly. It lost the switchyard-production label when
+    # Switchyard was retired on 2026-11-14 and now advertises only almaz.
+    runs-on: almaz
     timeout-minutes: 45
     steps:
       - name: Authorize publishing
