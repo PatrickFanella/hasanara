@@ -444,12 +444,15 @@ jobs:
         env:
           DEPLOY_KEY: ${{ secrets.HOMELAB_DEPLOY_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.HOMELAB_KNOWN_HOSTS }}
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
         run: |
           set -euo pipefail
           [[ "$DEPLOY_REVISION" =~ ^[0-9a-f]{40}$ ]]
           [[ "$IMAGE_REF" =~ ^git\.subcult\.tv/subculture-collective/hasanara-web@sha256:[0-9a-f]{64}$ ]]
           test -n "$DEPLOY_KEY"
           test -n "$DEPLOY_KNOWN_HOSTS"
+          test -n "$DEPLOY_TARGET"
+          echo "::add-mask::${DEPLOY_TARGET#*@}"
           umask 077
           deploy_dir=$(mktemp -d)
           cleanup() {
@@ -464,7 +467,7 @@ jobs:
           unset DEPLOY_KEY DEPLOY_KNOWN_HOSTS
           ssh_args=(-i "$deploy_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$deploy_dir/known_hosts"
-            -o ConnectTimeout=15 onnwee@10.0.0.200)
+            -o ConnectTimeout=15 "$DEPLOY_TARGET")
           ssh "${ssh_args[@]}" status
           docker pull "$IMAGE_REF" >/dev/null
           transfer_image="fleet-deploy/hasanara-web/frontend:$DEPLOY_REVISION"
