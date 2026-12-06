@@ -129,6 +129,59 @@ class AlertsTest(unittest.TestCase):
             self.assertEqual(saved["failures"], [])
             self.assertEqual(saved["dropped_notification"]["id"], "same")
 
+    def test_unsent_notification_is_retried_with_same_key_after_window(self):
+        # 2026-12-02: a DNS outage longer than 29 minutes during a recovery
+        # held the monitor for review although Brevo never got a request.
+        unsent = alerts.NotSent("email acceptance unavailable")
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory) / "state.json"
+            state.write_text(json.dumps({"failures": ["/api/health"], "observed_failures": [], "observations": 1}))
+            with patch.object(alerts, "send_alert", side_effect=[unsent, unsent, None]) as send, \
+                    patch.object(alerts.time, "time", return_value=1000.0):
+                with self.assertRaises(alerts.NotSent):
+                    alerts.notify(state, [], Mock())
+            pending = json.loads(state.read_text())["pending"]
+            self.assertEqual((pending["kind"], pending["uncertain"]), ("recovery", False))
+            with patch.object(alerts, "send_alert", side_effect=[unsent, None]) as send, \
+                    patch.object(alerts.time, "time", return_value=1000.0 + 45 * 60):
+                with self.assertRaises(alerts.NotSent):
+                    alerts.notify(state, [], Mock())
+                self.assertEqual(alerts.notify(state, [], Mock()), "recovery")
+                self.assertEqual([call.args[3] for call in send.call_args_list], [pending["id"]] * 2)
+            saved = json.loads(state.read_text())
+            self.assertNotIn("pending", saved)
+            self.assertEqual(saved["failures"], [])
+
+    def test_possibly_accepted_notification_is_still_held_after_window(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory) / "state.json"
+            state.write_text(json.dumps({"failures": ["/api/health"], "observed_failures": [], "observations": 1}))
+            with patch.object(alerts, "send_alert", side_effect=ValueError("email acceptance unavailable")), \
+                    patch.object(alerts.time, "time", return_value=1000.0):
+                with self.assertRaises(ValueError):
+                    alerts.notify(state, [], Mock())
+            self.assertTrue(json.loads(state.read_text())["pending"]["uncertain"])
+            with patch.object(alerts, "send_alert") as send, \
+                    patch.object(alerts.time, "time", return_value=1000.0 + 45 * 60):
+                with self.assertRaisesRegex(ValueError, "operator review"):
+                    alerts.notify(state, [], Mock())
+                send.assert_not_called()
+
+    def test_connection_failure_is_not_sent_but_error_status_is_uncertain(self):
+        opener = Mock()
+        with patch.dict(alerts.os.environ, {"BREVO_API_KEY": "secret"}):
+            opener.open.side_effect = alerts.urllib.error.URLError(OSError(-3, "Temporary failure in name resolution"))
+            with self.assertRaisesRegex(alerts.NotSent, "^email acceptance unavailable$"):
+                alerts.send_alert("recovery", [], opener, "uuid")
+            opener.open.side_effect = alerts.urllib.error.HTTPError("https://api.brevo.com/v3/smtp/email", 502, "private", {}, None)
+            with self.assertRaises(ValueError) as raised:
+                alerts.send_alert("recovery", [], opener, "uuid")
+            self.assertNotIsInstance(raised.exception, alerts.NotSent)
+            opener.open.side_effect = TimeoutError("read timed out")
+            with self.assertRaises(ValueError) as raised:
+                alerts.send_alert("recovery", [], opener, "uuid")
+            self.assertNotIsInstance(raised.exception, alerts.NotSent)
+
     def test_error_detail_hides_paths_and_provider_content(self):
         self.assertEqual(alerts.describe(ValueError("unconfirmed notification requires operator review")),
                          "unconfirmed notification requires operator review")

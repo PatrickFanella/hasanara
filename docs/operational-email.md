@@ -59,8 +59,13 @@ use an established always-running monitor account. Stop the timer with
 
 Notification retries reuse a persisted UUID within 29 minutes, inside Brevo's
 [30-minute idempotency window](https://developers.brevo.com/docs/heterogenous-versions-batch-emails).
-If acceptance remains uncertain beyond that window, the monitor stops sending
-and exits 2 with `"detail": "unconfirmed notification requires operator review"`.
+An attempt that failed before Brevo received the whole request (name resolution,
+a refused or unreachable connection, or the TLS handshake) cannot have been
+accepted, so while every attempt failed that way the monitor keeps retrying with
+the same UUID after the window too: a DNS outage longer than 29 minutes no longer
+holds it. If an attempt may have reached Brevo (an error status, a timeout or a
+bad answer) and acceptance remains uncertain beyond that window, the monitor stops
+sending and exits 2 with `"detail": "unconfirmed notification requires operator review"`.
 Check Brevo's transactional logs before resolving the pending state; removing it
 without checking can duplicate a previously accepted message. Once two consecutive
 runs show the checks back where they were before the notification, the monitor

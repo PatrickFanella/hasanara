@@ -41,6 +41,10 @@ def transition(previous, failures):
     return "incident" if failures else "recovery"
 
 
+class NotSent(ValueError):
+    """Brevo never received the complete request, so it cannot have accepted it."""
+
+
 def send_alert(kind, failures, opener, idempotency_key):
     key = os.environ.get("BREVO_API_KEY", "")
     if not key or any(c in key for c in "\r\n"):
@@ -70,6 +74,14 @@ def send_alert(kind, failures, opener, idempotency_key):
             ids = result.get("messageIds", [result.get("messageId")])
             if response.status != 201 or not isinstance(ids, list) or len(ids) != 1 or not isinstance(ids[0], str) or not ids[0] or len(ids[0]) > 512 or any(c in ids[0] for c in "\r\n"):
                 raise ValueError("email acceptance unavailable")
+    except urllib.error.HTTPError:
+        # Brevo answered with an error status; acceptance stays uncertain.
+        raise ValueError("email acceptance unavailable") from None
+    except urllib.error.URLError:
+        # urllib raises URLError only while connecting or sending the request
+        # (name resolution, refused or unreachable connection, TLS handshake),
+        # so Brevo never received it complete and cannot have accepted it.
+        raise NotSent("email acceptance unavailable") from None
     except (OSError, ValueError):
         # Provider bodies and request headers can contain secrets or addresses.
         raise ValueError("email acceptance unavailable") from None
@@ -113,16 +125,30 @@ def notify(state, failures, opener):
         return None
     kind = transition(saved.get("failures"), failures)
     if pending is None and kind:
-        pending = {"kind": kind, "failures": failures, "id": str(uuid.uuid4()), "started": time.time()}
+        pending = {"kind": kind, "failures": failures, "id": str(uuid.uuid4()), "started": time.time(),
+                   "uncertain": False}
         saved["pending"] = pending
         save_state(state, saved)
     if pending is not None:
-        if expired:
+        # Only an attempt that may have reached Brevo makes a resend after its
+        # idempotency window a possible duplicate. While every attempt failed
+        # before Brevo received the request (a DNS outage, for example), keep
+        # retrying with the same key instead of holding for review. A pending
+        # notification saved before this flag existed counts as uncertain.
+        if expired and pending.get("uncertain", True):
             # Keep counting observations so a return to the prior state can
             # release the hold.
             save_state(state, saved)
             raise ValueError("unconfirmed notification requires operator review")
-        send_alert(pending["kind"], pending["failures"], opener, pending["id"])
+        try:
+            send_alert(pending["kind"], pending["failures"], opener, pending["id"])
+        except NotSent:
+            save_state(state, saved)
+            raise
+        except ValueError:
+            pending["uncertain"] = True
+            save_state(state, saved)
+            raise
         saved["failures"] = pending["failures"]
         saved.pop("pending", None)
         kind = pending["kind"]
