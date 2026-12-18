@@ -15,8 +15,9 @@ export default function TopicTimeline({ data }: { data: TopicTimelineResponse })
         </p>
       </div>
       <div
-        className="flex h-40 items-end gap-2 border-b border-border px-2"
+        className="flex min-h-40 items-end gap-2 overflow-x-auto border-b border-border px-2"
         role="img"
+        tabIndex={0}
         aria-label={`Timeline of ${data.topic} mentions`}
       >
         {data.buckets.map((bucket) => {
@@ -24,7 +25,7 @@ export default function TopicTimeline({ data }: { data: TopicTimelineResponse })
           return (
             <div
               key={bucket.period}
-              className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
+              className="flex min-w-16 flex-1 flex-col items-center justify-end gap-1"
             >
               <span className="text-xs text-muted">{bucket.mention_count}</span>
               <div className={`topic-timeline-bar topic-timeline-bar-${height}`} />

@@ -588,6 +588,31 @@ test("topic intelligence has accessible timeline evidence and empty opinion stat
   ).toBeVisible();
 });
 
+test("a long topic timeline scrolls without widening the page", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.route("**/api/archive/topics/labor/timeline**", (route) =>
+    route.fulfill({
+      json: {
+        topic: "labor",
+        granularity: "month",
+        buckets: Array.from({ length: 90 }, (_, index) => {
+          const period = new Date(Date.UTC(2019, index, 1)).toISOString().slice(0, 7);
+          return { period, label: period, mention_count: 12, episode_count: 1, evidence: [] };
+        }),
+      },
+    }),
+  );
+  await page.goto("/topics/labor");
+  const chart = page.getByRole("img", { name: "Timeline of labor mentions" });
+  await expect(chart).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+  await chart.press("ArrowRight");
+  await expect.poll(() => chart.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  const lastMonth = chart.getByText("2026-06");
+  await lastMonth.scrollIntoViewIfNeeded();
+  await expect(lastMonth).toBeInViewport({ ratio: 1 });
+});
+
 test("visitors can read, save, remove, and reopen a transcript moment", async ({
   page,
 }) => {
