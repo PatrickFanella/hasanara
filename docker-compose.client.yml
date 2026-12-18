@@ -47,6 +47,8 @@ services:
 
     worker:
         environment:
+            # The timeout covers the entire download, including multi-hour VODs.
+            YTDLP_REQUEST_TIMEOUT: "600"
             CHANNEL_SYNC_URLS: ${CHANNEL_SYNC_URLS:-https://www.youtube.com/@HasanAbiVODs/videos,https://www.youtube.com/@HasanAbiVODsBackup/videos,https://www.youtube.com/@HasanAbiVODs3/videos}
             <<: *client-environment
         volumes: *client-volumes
