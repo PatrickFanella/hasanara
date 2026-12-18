@@ -48,7 +48,10 @@ async function seedArchiveApi(page: Page) {
         ],
       });
     }
-    if (url.pathname === "/api/archive/intelligence") {
+    if (
+      url.pathname === "/api/archive/intelligence" ||
+      url.pathname === "/api/archive/intelligence/periods"
+    ) {
       const selectedPeriod = {
         slug: "2026-06",
         label: "June 2026",
@@ -59,6 +62,12 @@ async function seedArchiveApi(page: Page) {
         video_count: 1,
         total_duration_seconds: 3661,
       };
+      if (url.pathname.endsWith("/periods")) {
+        return respond({
+          periods:
+            url.searchParams.get("kind") === "month" ? [selectedPeriod] : [],
+        });
+      }
       return respond({
         summary: {
           creator_name: "HasanAbi",
@@ -82,7 +91,14 @@ async function seedArchiveApi(page: Page) {
             total_duration_seconds: 3661,
             videos: [seededVideo],
             top_topics: [],
-            evidence: [],
+            evidence: [
+              {
+                video: seededVideo,
+                start_ms: 12000,
+                end_ms: 18000,
+                snippet: "How labor rights changed over the years.",
+              },
+            ],
             summary: selectedPeriod.description,
           },
         ],
@@ -319,6 +335,25 @@ test("anonymous visitors can search from the populated archive home", async ({
   await expect(page).toHaveURL(/\/search\?q=labor%20rights$/);
 });
 
+test("Discover puts playback before the first scroll and keeps all views in reach", async ({
+  page,
+}) => {
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: width === 320 ? 720 : 800 });
+    await page.goto("/explore");
+    await expect(
+      page.getByText("Play from", { exact: false }),
+    ).toBeInViewport();
+    const nav = page.getByRole("navigation", { name: "Explore archive" });
+    await expect(nav.getByRole("link")).toHaveCount(4);
+    for (const link of await nav.getByRole("link").all()) {
+      await expect(link).toBeInViewport({ ratio: 1 });
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.screenshot({ path: `test-results/discover-${width}.png` });
+  }
+});
+
 test("timeline links preserve the selected archive period", async ({
   page,
 }) => {
@@ -326,6 +361,8 @@ test("timeline links preserve the selected archive period", async ({
   await expect(
     page.getByRole("heading", { name: "Explore the recording archive" }),
   ).toBeVisible();
+  await page.getByRole("link", { name: /June 2026/ }).click();
+  await expect(page).toHaveURL(/kind=month&period=2026-06/);
   await expect(page.getByRole("heading", { name: "June 2026" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Browse all VODs in this period" }),
@@ -719,6 +756,7 @@ test("shell focus and forced-color selected states remain visible", async ({
   expect(
     await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
   ).toBe(true);
+  await page.getByRole("link", { name: "Timeline" }).click();
   const dates = page.getByRole("button", { name: "Dates" });
   await dates.focus();
   await page.keyboard.press("Enter");
@@ -873,7 +911,11 @@ test("400-percent reflow keeps primary touch targets operable", async ({
 }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto("/explore");
-  await minimumTargetSize(page, "Latest");
+  await expect(
+    page.getByRole("link", { name: /Open cited moment/ }),
+  ).toBeInViewport();
+  await page.getByRole("link", { name: "Timeline" }).click();
+  await minimumTargetSize(page, "Months");
   await minimumTargetSize(page, "Dates");
 
   await page.goto("/search?q=labor");
@@ -1688,6 +1730,8 @@ test("Explore quote lands in the readable viewport and Watch pins the player bet
 test("the compact navigation follows scrolling and Wire visibility persists", async ({
   page,
 }) => {
+  // The single-recording fixture needs enough scroll room to cross 128px.
+  await page.setViewportSize({ width: 1280, height: 560 });
   await page.goto("/explore");
   await page
     .getByRole("heading", { name: "Explore the recording archive" })
@@ -1713,7 +1757,9 @@ test("the compact navigation follows scrolling and Wire visibility persists", as
     page.getByRole("heading", { name: "June 2026", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".period-vod")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: /Open cited moment/ })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 500));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(128);
   await expect(page.locator(".site-header")).toHaveAttribute(
     "data-compact",
     "true",
@@ -1752,7 +1798,7 @@ test("period VODs paginate the whole date range without stretching to the eviden
       },
     });
   });
-  await page.goto("/explore");
+  await page.goto("/explore?kind=month&period=2026-06");
   await expect(page.locator(".period-vod")).toHaveCount(12);
   await page.getByRole("button", { name: "Load more VODs" }).click();
   await expect(page.locator(".period-vod")).toHaveCount(13);

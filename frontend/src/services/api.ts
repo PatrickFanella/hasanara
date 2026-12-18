@@ -314,8 +314,8 @@ export const api = {
       })
       .json<TranscriptResponse>();
   },
-  async getVideoChapters(videoId: string) {
-    return http.get(`videos/${videoId}/chapters`).json<VideoChaptersResponse>();
+  async getVideoChapters(videoId: string, signal?: AbortSignal) {
+    return http.get(`videos/${videoId}/chapters`, { signal }).json<VideoChaptersResponse>();
   },
   async getVideo(videoId: string) {
     return http.get(`videos/${videoId}`).json<VideoInfo>();

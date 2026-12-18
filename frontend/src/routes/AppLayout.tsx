@@ -52,8 +52,9 @@ const routeMeta: Array<{ match: RegExp; title: string; description: string }> = 
   },
   {
     match: /^\/explore/,
-    title: 'Explore topics — {name}',
-    description: 'Explore public archive topics, periods, and evidence.',
+    title: 'Explore the archive — {name}',
+    description:
+      'Discover broadcast moments, revisit events and follow topics through the archive.',
   },
   {
     match: /^\/(episodes|streams)/,
@@ -111,7 +112,9 @@ function RouteTransitionManager() {
   const site = useSite();
   const location = useLocation();
   const navigationType = useNavigationType();
-  const previousPath = useRef(location.pathname);
+  const routeKey =
+    location.pathname === '/explore' ? location.pathname + location.search : location.pathname;
+  const previousPath = useRef(routeKey);
   const positions = useRef(new Map<string, number>());
   const [announcement, setAnnouncement] = useState('');
 
@@ -140,13 +143,13 @@ function RouteTransitionManager() {
     }
     // Keep the crawler-visible raster image rendered by the frontend entrypoint.
 
-    const pathChanged = previousPath.current !== location.pathname;
+    const pathChanged = previousPath.current !== routeKey;
     if (!pathChanged) return;
     positions.current.set(previousPath.current, window.scrollY);
-    previousPath.current = location.pathname;
+    previousPath.current = routeKey;
     window.requestAnimationFrame(() => {
       if (navigationType === 'POP') {
-        window.scrollTo({ top: positions.current.get(location.pathname) ?? 0 });
+        window.scrollTo({ top: positions.current.get(routeKey) ?? 0 });
       } else if (!location.hash) {
         window.scrollTo({ top: 0 });
         const target = document.querySelector<HTMLElement>('main h1');
@@ -162,7 +165,7 @@ function RouteTransitionManager() {
       }
       setAnnouncement(meta.title.replace(' — {name}', '').replaceAll('{name}', site.name));
     });
-  }, [location.pathname, location.hash, navigationType, site]);
+  }, [location.pathname, location.hash, navigationType, site, routeKey]);
 
   return (
     <span className="sr-only" aria-live="polite">

@@ -1,4 +1,4 @@
-import type { ArchiveEvidenceMoment, ArchivePeriodOption, VideoInfo } from '../../types/api';
+import type { ArchiveEvidenceMoment, ArchivePeriodOption } from '../../types/api';
 import { buildTimestampLink } from './format';
 
 export type PeriodKind =
@@ -24,7 +24,6 @@ export const PERIOD_KIND_TABS: Array<{ kind: PeriodKind; label: string }> = [
 ];
 export const PERIOD_OPTION_FETCH_LIMIT = 120;
 export const topicHref = (label: string) => `/topics/${encodeURIComponent(label)}`;
-export const facetHref = (label: string) => `/search?q=${encodeURIComponent(label)}`;
 export const evidenceHref = (moment: ArchiveEvidenceMoment) =>
   buildTimestampLink(moment.video.id, moment.start_ms);
 
@@ -52,23 +51,10 @@ export function uniquePeriodOptions(...groups: Array<ArchivePeriodOption[] | und
     return true;
   });
 }
-export function periodKindLabel(kind?: string | null) {
-  const normalized = normalizePeriodKind(kind) ?? 'latest';
-  return PERIOD_KIND_TABS.find((tab) => tab.kind === normalized)?.label ?? 'Latest';
-}
 export function topicKindLabel(kind?: string | null) {
   const value = (kind || 'topic').toLowerCase();
   if (value.includes('series')) return 'Series';
   if (value.includes('category')) return 'Category';
   if (value.includes('person')) return 'Person';
   return 'Topic';
-}
-export function metadataChips(video: VideoInfo) {
-  return [
-    ...(video.people ?? []).map((person) => ({
-      key: `person-${person.slug}`,
-      label: person.display_name,
-    })),
-    ...(video.tags ?? []).map((tag) => ({ key: `tag-${tag.slug}`, label: tag.label })),
-  ];
 }

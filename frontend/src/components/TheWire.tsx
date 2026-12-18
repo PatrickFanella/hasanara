@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services';
-import { formatNumber } from '../features/archive/format';
 
 type WireItem = { term: string; detail: string };
 
@@ -20,12 +19,7 @@ function loadWire(): Promise<WireItem[]> {
         items.push({ term: term.trim(), detail });
       };
       for (const card of response.topic_cards ?? [])
-        add(
-          card.label,
-          card.recent_mentions_90d
-            ? `${formatNumber(card.recent_mentions_90d)} mentions in 90 days`
-            : `${formatNumber(card.total_moments)} mentions`
-        );
+        add(card.label, response.selected_period?.label ?? 'archive topic');
       for (const search of response.trending_searches ?? []) add(search.term, 'trending search');
       for (const search of response.summary?.popular_searches ?? [])
         add(search.term, 'popular search');

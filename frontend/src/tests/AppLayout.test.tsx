@@ -56,7 +56,7 @@ describe('AppLayout navigation', () => {
     const wire = screen.getByRole('region', { name: 'Trending in the archive' });
     const gaza = await within(wire).findAllByRole('link', { name: /Gaza/ });
     expect(gaza[0]).toHaveAttribute('href', '/search?q=Gaza');
-    expect(gaza[0]).toHaveTextContent('4 mentions in 90 days');
+    expect(gaza[0]).toHaveTextContent('archive topic');
     expect(within(wire).getAllByRole('link', { name: /labor/ })[0]).toHaveTextContent(
       'trending search'
     );

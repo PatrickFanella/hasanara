@@ -64,7 +64,11 @@ The Studio pack rebuild uses `BRAND_ONLY=hasanara PYTHONPATH=../studies/clpr-dir
 
 ## Archive interaction refinements
 
-Explore requests up to 20 topic cards, shows 12 initially, and offers a shuffle. Period topics lead the list. Its VOD collection uses the cursor-paginated broadcast-date library instead of the representative evidence sample; cards keep their natural height beside cited moments.
+Explore opens on Discover. Keep the first timestamp visible at phone width. Events groups related periods, Topics & people filters the loaded directory, and Timeline handles calendar browsing. Keep named periods and custom ranges in the URL so shared links and browser history restore the selection.
+
+Discover combines period citations and up to 20 subject cards with chapters from up to three broadcast dates. Favor complete passages and distinct broadcasts. The chapter requests have a four-second deadline so slow enrichment leaves the original citations usable. “Surprise me” picks another moment from this selection. “On this day” looks for playable recordings on the same calendar date in the three previous years.
+
+Subject links in dated collections search by upload date. The VOD list uses the cursor-paginated broadcast-date library. Recurring holidays link to actual sampled dates across years. Keep archive-wide topic maps in the directory and omit ambiguous period totals and 90-day counts.
 
 The desktop Watch layout keeps the topic navigator on the left and places the player between transcript search and the transcript. The navigator and search controls can collapse. The header, search and player stay sticky while the transcript scrolls. Quote navigation accounts for the visible dock and does not enable playback following until requested. The mobile sheet layout remains separate.
 

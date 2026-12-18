@@ -2,12 +2,28 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services';
 import type { PageInfo, VideoInfo } from '../../types/api';
+import { isPlayable } from '../../features/archive/exploreMoments';
 import { formatDate, videoDate } from '../../features/archive/format';
 
-type Props = { dateFrom: string; dateTo: string };
+type Props = {
+  dateFrom: string;
+  dateTo: string;
+  onFirstPage?: (items: VideoInfo[]) => void;
+  groupBy?: 'week' | 'month';
+};
+
+function groupLabel(video: VideoInfo, groupBy: Props['groupBy']) {
+  const date = video.broadcast_date;
+  if (!groupBy || !date) return '';
+  const start = new Date(date);
+  if (groupBy === 'month')
+    return start.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  return 'Week of ' + formatDate(start.toISOString().slice(0, 10));
+}
 
 /** The library cursor covers the whole period, rather than its evidence sample. */
-export default function PeriodVods({ dateFrom, dateTo }: Props) {
+export default function PeriodVods({ dateFrom, dateTo, onFirstPage, groupBy }: Props) {
   const [videos, setVideos] = useState<VideoInfo[]>([]);
   const [page, setPage] = useState<PageInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -30,13 +46,15 @@ export default function PeriodVods({ dateFrom, dateTo }: Props) {
           signal
         );
         if (signal?.aborted) return;
+        const playable = result.items.filter(isPlayable);
+        if (!cursor) onFirstPage?.(playable);
         setVideos((current) =>
           cursor
             ? [
                 ...current,
-                ...result.items.filter((video) => !current.some((item) => item.id === video.id)),
+                ...playable.filter((video) => !current.some((item) => item.id === video.id)),
               ]
-            : result.items
+            : playable
         );
         setPage(result.page_info);
       } catch {
@@ -45,7 +63,7 @@ export default function PeriodVods({ dateFrom, dateTo }: Props) {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [dateFrom, dateTo]
+    [dateFrom, dateTo, onFirstPage]
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -53,25 +71,37 @@ export default function PeriodVods({ dateFrom, dateTo }: Props) {
     return () => controller.abort();
   }, [load, retry]);
 
+  const groups = new Map<string, VideoInfo[]>();
+  for (const video of videos) {
+    const label = groupLabel(video, groupBy);
+    const items = groups.get(label) ?? [];
+    items.push(video);
+    groups.set(label, items);
+  }
   return (
     <div className="period-vods">
-      <div className="period-vod-grid">
-        {videos.map((video) => (
-          <Link to={`/v/${video.id}`} key={video.id} className="period-vod">
-            <img
-              src={`https://i.ytimg.com/vi/${video.youtube_id}/hqdefault.jpg`}
-              alt=""
-              loading="lazy"
-              width="480"
-              height="270"
-            />
-            <div>
-              <h3>{video.title || 'Untitled VOD'}</h3>
-              <span>{formatDate(videoDate(video))}</span>
-            </div>
-          </Link>
-        ))}
-      </div>
+      {[...groups].map(([label, items]) => (
+        <div key={label}>
+          {label && <h3 className="my-3 font-semibold">{label}</h3>}
+          <div className="period-vod-grid">
+            {items.map((video) => (
+              <Link to={`/v/${video.id}`} key={video.id} className="period-vod">
+                <img
+                  src={`https://i.ytimg.com/vi/${video.youtube_id}/hqdefault.jpg`}
+                  alt=""
+                  loading="lazy"
+                  width="480"
+                  height="270"
+                />
+                <div>
+                  <h3>{video.title || 'Untitled VOD'}</h3>
+                  <span>{formatDate(videoDate(video))}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      ))}
       {loading && (
         <p role="status" className="py-4 text-sm text-muted">
           Loading period VODs…
@@ -91,7 +121,7 @@ export default function PeriodVods({ dateFrom, dateTo }: Props) {
           </button>
         </div>
       )}
-      {!loading && !error && videos.length === 0 && (
+      {!loading && !error && videos.length === 0 && !page?.has_next_page && (
         <p className="py-4 text-sm text-muted">No archived VODs in this date range.</p>
       )}
       {page?.has_next_page && (

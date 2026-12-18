@@ -469,18 +469,6 @@ h3 {
     background: color-mix(in srgb, var(--color-surface-muted) 55%, transparent);
   }
 
-  .signal-card {
-    @apply relative overflow-hidden rounded-2xl border border-border bg-surface p-4 transition-[transform,border-color,background-color] hover:-translate-y-0.5 hover:border-accent/60;
-  }
-
-  .period-button {
-    @apply w-full rounded-xl border border-transparent px-3 py-3 text-left transition-colors hover:bg-surface-muted;
-  }
-
-  .period-button-active {
-    @apply border-accent/40 bg-accent-soft/50;
-  }
-
   .alert-info {
     @apply rounded-2xl border border-accent/25 bg-accent-soft p-4 text-ink;
   }
@@ -1375,7 +1363,6 @@ h3 {
 
   [aria-current='page'],
   [aria-pressed='true'],
-  .period-button-active,
   .view-switch-active,
   .outline-item-active,
   .transcript-sentence-active,
@@ -1514,16 +1501,14 @@ h3 {
   .outline-panel,
   .rail-panel,
   .feed-card,
-  .discovery-card,
-  .signal-card {
+  .discovery-card {
     border: 1px solid var(--color-border);
     border-top: 3px solid var(--color-accent-2);
     box-shadow: none;
   }
 
   .feed-card,
-  .discovery-card,
-  .signal-card {
+  .discovery-card {
     border-top-width: 2px;
   }
 
@@ -1962,24 +1947,18 @@ h3 {
     margin-top: auto;
     align-self: flex-start;
   }
-  .explore-heading-grid {
-    @apply grid items-start gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.65fr)];
-  }
   .faq-item summary,
-  .explore-custom-range summary,
   .episode-topics summary,
   .reader-search-controls summary {
     @apply flex min-h-11 cursor-pointer items-center text-sm font-semibold text-muted;
   }
   .faq-item summary::before,
-  .explore-custom-range summary::before,
   .episode-topics summary::before,
   .reader-search-controls summary::before {
     content: '+';
     margin-right: 0.5rem;
   }
   .faq-item[open] summary::before,
-  .explore-custom-range[open] summary::before,
   .episode-topics[open] summary::before,
   .reader-search-controls[open] summary::before {
     content: '−';
@@ -2020,15 +1999,6 @@ h3 {
   }
   .period-vod span {
     @apply mt-1 block text-xs text-subtle;
-  }
-  .signal-card {
-    min-height: 0;
-    padding: 1rem;
-    border-top: 1px solid var(--color-border);
-  }
-  .signal-card > .mt-5 {
-    margin-top: 0.75rem;
-    padding-block: 0.5rem;
   }
   .site-header-row {
     height: 4rem;

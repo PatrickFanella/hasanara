@@ -1,718 +1,287 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../services';
-import type { ArchivePeriodOption, ExploreIntelligenceResponse } from '../types/api';
-import {
-  formatCoverage,
-  formatAggregateDuration,
-  formatCount,
-  formatNumber,
-  formatTimestamp,
-} from '../features/archive/format';
+import type { ArchivePeriodOption, ExploreIntelligenceResponse, VideoInfo } from '../types/api';
+import { AsyncError, AsyncStatus } from '../components/async/AsyncFeedback';
+import ArchiveRewind from '../components/archive/ArchiveRewind';
+import ExploreEvents from '../components/archive/ExploreEvents';
+import ExploreMoments from '../components/archive/ExploreMoments';
+import ExploreTimeline from '../components/archive/ExploreTimeline';
+import ExploreTopics from '../components/archive/ExploreTopics';
 import PeriodVods from '../components/archive/PeriodVods';
-import { AsyncError } from '../components/async/AsyncFeedback';
 import {
-  evidenceHref,
-  facetHref,
-  formatPeriodRange,
   normalizePeriodKind,
-  PERIOD_KIND_TABS,
   PERIOD_OPTION_FETCH_LIMIT,
-  periodKindLabel,
-  topicHref,
-  topicKindLabel,
   uniquePeriodOptions,
 } from '../features/archive/exploreModel';
-import type { PeriodKind } from '../features/archive/exploreModel';
+import {
+  allEventsHref,
+  eventCollections,
+  eventPeriodHref,
+  formatEventDates,
+} from '../features/archive/exploreEvents';
+import { isPlayable } from '../features/archive/exploreMoments';
+import { formatCoverage, formatDate, videoDate } from '../features/archive/format';
+
+const views = [
+  ['discover', 'Discover', '/explore'],
+  ['events', 'Events', allEventsHref],
+  ['topics', 'Topics & people', '/explore?view=topics'],
+  ['timeline', 'Timeline', '/explore?kind=month'],
+] as const;
+const eventKinds = ['event', 'leadup', 'fallout'];
+
+function FeaturedEvents({ periods }: { periods: ArchivePeriodOption[] }) {
+  const events = eventCollections(periods).filter(({ primary }) => primary.kind === 'event');
+  const election = events.find((event) => event.stem === '2024-election');
+  const picks = (
+    election ? [election, ...events.filter((event) => event !== election)] : events
+  ).slice(0, 3);
+  if (!picks.length) return null;
+  return (
+    <section>
+      <div className="mb-2 flex flex-wrap items-center justify-between">
+        <h2 className="text-xl font-bold">Revisit an event</h2>
+        <Link to={allEventsHref} className="action-link inline-flex min-h-11 items-center text-sm">
+          All events →
+        </Link>
+      </div>
+      <div className="grid gap-px border border-border bg-border sm:grid-cols-3">
+        {picks.map(({ primary }) => (
+          <Link
+            to={eventPeriodHref(primary)}
+            key={primary.slug}
+            className="group bg-surface p-4 hover:bg-surface-muted"
+          >
+            <span className="archive-eyebrow">{formatEventDates(primary)}</span>
+            <h3 className="my-2 text-lg leading-tight font-bold group-hover:text-accent">
+              {primary.label}
+            </h3>
+            <p className="text-sm text-muted">{primary.description}</p>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+type EditionProps = {
+  data?: ExploreIntelligenceResponse;
+  discover: boolean;
+  periods: ArchivePeriodOption[];
+  from: string;
+  to: string;
+  groupBy?: 'week' | 'month';
+};
+
+function Edition({ data, discover, periods, from, to, groupBy }: EditionProps) {
+  const [videos, setVideos] = useState<VideoInfo[]>([]);
+  const period = data?.selected_period;
+  const record = data?.periods.find((item) => item.period === period?.slug);
+  const coverage = formatCoverage(period?.coverage ?? record?.coverage);
+  const topics = uniqueTopics(data);
+  const samples = record?.videos.some(isPlayable) ? record.videos : videos;
+  // Recurring holidays have a placeholder year. Link only the actual broadcast dates.
+  const recurringDates =
+    period?.recurring_month && period.recurring_day
+      ? [
+          ...new Set(
+            [...samples, ...(record?.evidence ?? []).map((item) => item.video)]
+              .filter(isPlayable)
+              .flatMap((video) => {
+                const date = videoDate(video)?.slice(0, 10);
+                return date &&
+                  Number(date.slice(5, 7)) === period.recurring_month &&
+                  Number(date.slice(8)) === period.recurring_day
+                  ? [date]
+                  : [];
+              })
+          ),
+        ]
+          .sort()
+          .reverse()
+      : null;
+  return (
+    <>
+      <ExploreMoments videos={samples} topics={topics} evidence={record?.evidence ?? []} />
+      {data && <ExploreTopics topics={topics} data={data} />}
+      {discover && (
+        <>
+          <FeaturedEvents periods={periods} />
+          <ArchiveRewind />
+        </>
+      )}
+      <section className="border-t border-border pt-4">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-xl font-bold">{period?.label ?? 'Broadcasts'}</h2>
+          {coverage && <span className="text-sm text-subtle">{coverage}</span>}
+        </div>
+        {recurringDates ? (
+          <div className="flex flex-wrap gap-2">
+            {recurringDates.length ? (
+              recurringDates.map((date) => (
+                <Link
+                  className="btn-secondary"
+                  key={date}
+                  to={`/episodes?date_from=${date}&date_to=${date}`}
+                >
+                  {formatDate(date)}
+                </Link>
+              ))
+            ) : (
+              <p role="status">No featured broadcasts available for this date.</p>
+            )}
+          </div>
+        ) : (
+          <PeriodVods dateFrom={from} dateTo={to} onFirstPage={setVideos} groupBy={groupBy} />
+        )}
+      </section>
+    </>
+  );
+}
+
+function uniqueTopics(data?: ExploreIntelligenceResponse) {
+  const record = data?.periods.find((item) => item.period === data.selected_period?.slug);
+  const cards = [...(record?.top_topics ?? []), ...(data?.topic_cards ?? [])];
+  return cards.filter((card, i) => cards.findIndex((item) => item.slug === card.slug) === i);
+}
 
 export default function ExplorePage() {
-  const [urlParams, setUrlParams] = useSearchParams();
-  const initialKind = normalizePeriodKind(urlParams.get('kind')) ?? 'latest';
-  const [data, setData] = useState<ExploreIntelligenceResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedPeriodSlug, setSelectedPeriodSlug] = useState<string | null>(
-    urlParams.get('period')
-  );
-  const [periodKind, setPeriodKind] = useState<PeriodKind>(initialKind);
-  const [granularity, setGranularity] = useState<'week' | 'month'>(
-    urlParams.get('granularity') === 'week' ? 'week' : 'month'
-  );
-  const [dateFrom, setDateFrom] = useState(urlParams.get('date_from') ?? '');
-  const [dateTo, setDateTo] = useState(urlParams.get('date_to') ?? '');
-  const [periodOptionsByKind, setPeriodOptionsByKind] = useState<
-    Partial<Record<Exclude<PeriodKind, 'latest'>, ArchivePeriodOption[]>>
-  >({});
-  const [periodOptionsLoading, setPeriodOptionsLoading] = useState(false);
-  const [periodOptionsError, setPeriodOptionsError] = useState<string | null>(null);
-  const [periodOptionsRetry, setPeriodOptionsRetry] = useState(0);
-  const [periodSearch, setPeriodSearch] = useState('');
-  const [topicLimit, setTopicLimit] = useState(12);
-  const [topicOrder, setTopicOrder] = useState<string[]>([]);
-  const [evidenceLimit, setEvidenceLimit] = useState(3);
-  const cachedPeriodOptions = periodKind === 'latest' ? undefined : periodOptionsByKind[periodKind];
+  const [params] = useSearchParams();
+  const slug = params.get('period') || undefined;
+  const from = params.get('date_from') ?? '';
+  const to = params.get('date_to') ?? '';
+  const custom = Boolean(from || to);
+  const kind = normalizePeriodKind(params.get('kind')) ?? 'latest';
+  const requested = params.get('view');
+  const events = requested === 'events' || eventKinds.includes(kind);
+  const view = custom
+    ? 'timeline'
+    : events
+      ? 'events'
+      : requested === 'topics'
+        ? 'topics'
+        : kind !== 'latest' || slug || requested === 'timeline'
+          ? 'timeline'
+          : 'discover';
 
-  const loadIntelligence = async (queryPeriod?: string | null, initial = false) => {
-    if (initial) setLoading(true);
-    else setRefreshing(true);
-    setError(null);
-    try {
-      const result = await api.getExploreIntelligence({
-        topic_limit: 20,
-        ...(queryPeriod ? { period: queryPeriod } : {}),
-        ...(granularity !== 'month' ? { granularity } : {}),
-        ...(dateFrom ? { date_from: dateFrom } : {}),
-        ...(dateTo ? { date_to: dateTo } : {}),
-      });
-      setData(result);
-      setTopicLimit(12);
-      setTopicOrder([]);
-      setEvidenceLimit(3);
-      if (result.selected_period?.slug) setSelectedPeriodSlug(result.selected_period.slug);
-      else if (queryPeriod) setSelectedPeriodSlug(queryPeriod);
-    } catch (err: unknown) {
-      console.error('Failed to load archive intelligence', err);
-      setError(
-        'Archive intelligence could not be refreshed. The last successful snapshot is still shown.'
-      );
-      if (!data) setData(null);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadIntelligence(urlParams.get('period'), true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const periodOptions = useMemo(
-    () => uniquePeriodOptions(data?.period_options, cachedPeriodOptions),
-    [data?.period_options, cachedPeriodOptions]
-  );
-  const filteredPeriodOptions = useMemo(
-    () =>
-      periodKind === 'latest'
-        ? periodOptions
-        : periodOptions.filter((option) => normalizePeriodKind(option.kind) === periodKind),
-    [periodKind, periodOptions]
-  );
-  const searchedPeriodOptions = useMemo(() => {
-    const needle = periodSearch.trim().toLocaleLowerCase();
-    return needle
-      ? filteredPeriodOptions.filter((option) =>
-          `${option.label} ${option.description ?? ''}`.toLocaleLowerCase().includes(needle)
-        )
-      : filteredPeriodOptions;
-  }, [filteredPeriodOptions, periodSearch]);
-  const currentPeriod = useMemo(() => {
-    const slug = selectedPeriodSlug ?? data?.selected_period?.slug ?? null;
-    if (!slug) return data?.selected_period ?? null;
-    return periodOptions.find((option) => option.slug === slug) ?? data?.selected_period ?? null;
-  }, [data?.selected_period, periodOptions, selectedPeriodSlug]);
-
-  const selectedPeriodRecord = useMemo(() => {
-    if (!data?.periods?.length) return null;
-    const slug = currentPeriod?.slug ?? selectedPeriodSlug ?? data.selected_period?.slug ?? null;
-    if (!slug) return data.periods[0] ?? null;
-    const exactMatch = data.periods.find((period) => period.period === slug);
-    if (exactMatch) return exactMatch;
-    if (
-      data.periods.length === 1 &&
-      currentPeriod?.label &&
-      data.periods[0]?.label === currentPeriod.label
-    )
-      return data.periods[0];
-    return null;
-  }, [
-    currentPeriod?.label,
-    currentPeriod?.slug,
-    data?.periods,
-    data?.selected_period?.slug,
-    selectedPeriodSlug,
-  ]);
-
-  const selectedPeriodNarrative = selectedPeriodRecord?.summary ?? currentPeriod?.description ?? '';
-  const selectedPeriodSummary = useMemo(() => {
-    const pieces = [currentPeriod?.label ?? 'Latest'];
-    const range = formatPeriodRange(currentPeriod);
-    if (range) pieces.push(range);
-    pieces.push('best available topics');
-    return pieces.join(' · ');
-  }, [currentPeriod]);
-  const selectedPeriodKindLabel = useMemo(
-    () =>
-      periodKind === 'latest' ? periodKindLabel(currentPeriod?.kind) : periodKindLabel(periodKind),
-    [currentPeriod?.kind, periodKind]
-  );
-  const selectedPeriodVods = currentPeriod?.video_count ?? selectedPeriodRecord?.video_count ?? 0;
-  const selectedPeriodDuration =
-    currentPeriod?.total_duration_seconds ?? selectedPeriodRecord?.total_duration_seconds ?? 0;
-  const selectedPeriodEvidence = selectedPeriodRecord?.evidence ?? [];
-  // Both sets come from the selected window; lead with the period's explicit topics.
-  const periodTopics = [
-    ...(selectedPeriodRecord?.top_topics ?? []),
-    ...(data?.topic_cards ?? []),
-  ].filter((topic, index, all) => all.findIndex((item) => item.slug === topic.slug) === index);
-  const topics = [...periodTopics].sort((a, b) => {
-    if (!topicOrder.length) return 0;
-    return topicOrder.indexOf(a.slug) - topicOrder.indexOf(b.slug);
+  const discover = view === 'discover';
+  const showPeriod = discover || view === 'topics' || Boolean(slug);
+  const intelligence = useQuery({
+    queryKey: ['explore', slug ?? 'latest'],
+    queryFn: () => api.getExploreIntelligence({ topic_limit: 20, ...(slug && { period: slug }) }),
+    enabled: showPeriod && !custom,
+    retry: false,
   });
-  const shuffleTopics = () => {
-    const slugs = periodTopics.map((topic) => topic.slug);
-    for (let i = slugs.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [slugs[i], slugs[j]] = [slugs[j], slugs[i]];
-    }
-    setTopicOrder(slugs);
+  const data = showPeriod && !custom ? intelligence.data : undefined;
+  const selected = data?.selected_period ?? undefined;
+  const calendarKind =
+    kind === 'latest' || events ? (normalizePeriodKind(selected?.kind) ?? 'month') : kind;
+  const eventPage =
+    view === 'events' || Boolean(selected && slug && eventKinds.includes(selected.kind));
+  const kinds = eventPage
+    ? eventKinds
+    : discover
+      ? ['event']
+      : view === 'timeline'
+        ? [calendarKind]
+        : [];
+  const listings = useQueries({
+    queries: kinds.map((kind) => ({
+      queryKey: ['explore-periods', kind],
+      queryFn: () => api.getExplorePeriods({ kind, limit: PERIOD_OPTION_FETCH_LIMIT }),
+      staleTime: 300_000,
+      retry: false,
+    })),
+  });
+  const periods = uniquePeriodOptions(
+    ...listings.map((list) => list.data?.periods),
+    data?.period_options
+  ).filter((p) => kinds.includes(p.kind));
+  const browserProps = {
+    periods,
+    loading: listings.some((list) => list.isLoading),
+    error: listings.some((list) => list.isError),
+    retry: () => listings.filter((list) => list.isError).forEach((list) => void list.refetch()),
   };
-  const selectedPeriodIsEmpty = selectedPeriodVods === 0;
-  const selectedPeriodCoverage = formatCoverage(
-    currentPeriod?.coverage ?? selectedPeriodRecord?.coverage
-  );
-
-  useEffect(() => {
-    if (periodKind === 'latest' || cachedPeriodOptions !== undefined) {
-      setPeriodOptionsLoading(false);
-      setPeriodOptionsError(null);
-      return;
-    }
-    let cancelled = false;
-    setPeriodOptionsLoading(true);
-    setPeriodOptionsError(null);
-    void api
-      .getExplorePeriods({ kind: periodKind, limit: PERIOD_OPTION_FETCH_LIMIT })
-      .then((response) => {
-        if (!cancelled)
-          setPeriodOptionsByKind((current) => ({
-            ...current,
-            [periodKind]: response.periods ?? [],
-          }));
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) {
-          console.error('Failed to load predefined periods', err);
-          setPeriodOptionsError('Predefined archive periods could not be loaded.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setPeriodOptionsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [cachedPeriodOptions, periodKind, periodOptionsRetry]);
-
-  const selectPeriodKind = (kind: PeriodKind) => {
-    setPeriodKind(kind);
-    const next = new URLSearchParams(urlParams);
-    if (kind === 'latest') next.delete('kind');
-    else next.set('kind', kind);
-    if (kind === 'latest') {
-      setSelectedPeriodSlug(null);
-      next.delete('period');
-      void loadIntelligence(undefined);
-    }
-    setUrlParams(next);
-  };
-
-  const selectPeriodBySlug = async (slug: string) => {
-    if (!slug) return;
-    const option =
-      periodOptions.find((item) => item.slug === slug) ?? data?.selected_period ?? null;
-    if (!option) return;
-    setPeriodKind(normalizePeriodKind(option.kind) ?? 'latest');
-    setSelectedPeriodSlug(option.slug);
-    const next = new URLSearchParams(urlParams);
-    next.set('period', option.slug);
-    next.set('kind', normalizePeriodKind(option.kind) ?? 'latest');
-    setUrlParams(next);
-    await loadIntelligence(option.slug);
-  };
-
-  const applyRange = () => {
-    const next = new URLSearchParams(urlParams);
-    if (granularity === 'month') next.delete('granularity');
-    else next.set('granularity', granularity);
-    if (dateFrom) next.set('date_from', dateFrom);
-    else next.delete('date_from');
-    if (dateTo) next.set('date_to', dateTo);
-    else next.delete('date_to');
-    setUrlParams(next);
-    void loadIntelligence(selectedPeriodSlug);
-  };
-
-  if (loading) {
-    return (
-      <div className="archive-masthead min-h-40 animate-pulse p-4" role="status" aria-live="polite">
-        <h1 className="sr-only">Explore the recording archive</h1>
-        <div className="h-5 w-28 rounded bg-surface-muted" />
-        <div className="mt-7 h-14 max-w-3xl rounded bg-surface-muted" />
-        <div className="mt-5 h-5 max-w-xl rounded bg-surface-muted" />
-        <span className="sr-only">Loading archive intelligence…</span>
-      </div>
-    );
-  }
-
-  if (!data)
-    return (
-      <div className="archive-section text-center text-muted">
-        <h1 className="page-title">Explore the recording archive</h1>
-        <p className="mt-3">Archive intelligence is not available yet.</p>
-        {error ? (
-          <div className="mt-4">
-            <AsyncError
-              onRetry={() => void loadIntelligence(urlParams.get('period'), true)}
-              retryLabel="Retry archive intelligence"
-            >
-              Archive intelligence could not be loaded.
-            </AsyncError>
-          </div>
-        ) : null}
-      </div>
-    );
-
+  const missing = Boolean(slug && data && selected?.slug !== slug);
+  const activeView = eventPage ? 'events' : view;
   return (
-    <div className="space-y-5 lg:space-y-7">
-      {error && (
-        <AsyncError
-          onRetry={() => void loadIntelligence(selectedPeriodSlug ?? urlParams.get('period'))}
-          retryLabel="Retry archive intelligence"
+    <div className="min-w-0 space-y-5 pb-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <h1 className="page-title">
+          Explore<span className="sr-only"> the recording archive</span>
+        </h1>
+        <nav
+          className="grid w-full grid-cols-2 gap-1 sm:flex sm:w-auto"
+          aria-label="Explore archive"
         >
-          {error}
+          {views.map(([id, label, to]) => (
+            <Link
+              key={id}
+              to={to}
+              aria-current={activeView === id ? 'page' : undefined}
+              className={`inline-flex min-h-11 items-center justify-center px-3 text-sm font-bold ${activeView === id ? 'bg-accent text-accent-contrast' : 'bg-surface-muted text-ink hover:text-accent'}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </header>
+      {eventPage && (!slug || (selected && !missing)) && (
+        <ExploreEvents {...browserProps} selected={selected} />
+      )}
+      {activeView === 'timeline' && (
+        <ExploreTimeline
+          {...browserProps}
+          kind={calendarKind}
+          selected={missing ? undefined : selected}
+        />
+      )}
+      {showPeriod && !custom && intelligence.isLoading && (
+        <AsyncStatus>Loading broadcasts…</AsyncStatus>
+      )}
+      {showPeriod && !custom && intelligence.isError && (
+        <AsyncError onRetry={() => void intelligence.refetch()}>
+          This selection could not be loaded.
         </AsyncError>
       )}
-
-      <section className="archive-masthead explore-header">
-        <div className="explore-heading-grid">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="archive-eyebrow">Explore</div>
-              {refreshing && (
-                <span className="source-pill border-accent/30 text-accent">Refreshing</span>
-              )}
-              <span className="source-pill">{selectedPeriodKindLabel}</span>
-            </div>
-            <h1 className="page-title mt-2">Explore the recording archive</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-              Follow a period, topic, person, or recurring stream label into the broadcasts and
-              cited transcript moments behind it.
-            </p>
-          </div>
-
-          <div className="explore-range space-y-2">
-            <div className="archive-rule-title">Choose a window</div>
-            <label htmlFor="selected-period" className="meta-label">
-              Selected period
-            </label>
-            <select
-              id="selected-period"
-              className="form-control min-h-[50px]"
-              value={currentPeriod?.slug ?? data.selected_period?.slug ?? ''}
-              onChange={(event) => void selectPeriodBySlug(event.target.value)}
-              disabled={periodOptionsLoading && periodOptions.length === 0}
-            >
-              <option value="">Select a period</option>
-              {periodOptions.map((option) => (
-                <option key={option.slug} value={option.slug}>
-                  {option.label} — {formatPeriodRange(option)}
-                </option>
-              ))}
-            </select>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-subtle">
-              <span>{formatPeriodRange(currentPeriod)}</span>
-              <span>{formatCount(selectedPeriodVods, 'VOD')}</span>
-            </div>
-            {selectedPeriodCoverage && (
-              <p className="text-xs text-subtle" data-testid="period-coverage">
-                {selectedPeriodCoverage}
-              </p>
-            )}
-            <details className="explore-custom-range">
-              <summary>Custom date range</summary>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <label className="meta-label">
-                  From
-                  <input
-                    name="date_from"
-                    type="date"
-                    className="form-control mt-1 min-h-11 w-full"
-                    value={dateFrom}
-                    onChange={(event) => setDateFrom(event.target.value)}
-                  />
-                </label>
-                <label className="meta-label">
-                  To
-                  <input
-                    name="date_to"
-                    type="date"
-                    className="form-control mt-1 min-h-11 w-full"
-                    value={dateTo}
-                    onChange={(event) => setDateTo(event.target.value)}
-                  />
-                </label>
-                <label className="meta-label">
-                  Granularity
-                  <select
-                    name="granularity"
-                    className="form-control mt-1 min-h-11 w-full"
-                    value={granularity}
-                    onChange={(event) =>
-                      setGranularity(event.target.value === 'week' ? 'week' : 'month')
-                    }
-                  >
-                    <option value="week">Week</option>
-                    <option value="month">Month</option>
-                  </select>
-                </label>
-                <button type="button" className="btn min-h-11 self-end" onClick={applyRange}>
-                  Apply range
-                </button>
-              </div>
-            </details>
-          </div>
-        </div>
-
-        <div
-          role="group"
-          aria-label="Period kind"
-          className="relative z-10 flex gap-1 overflow-x-auto border-t border-border bg-canvas/35 p-2 scrollbar-hidden sm:px-5"
-        >
-          {PERIOD_KIND_TABS.map((tab) => {
-            const active = periodKind === tab.kind;
-            return (
-              <button
-                key={tab.kind}
-                type="button"
-                onClick={() => selectPeriodKind(tab.kind)}
-                aria-pressed={active}
-                className={`min-h-11 shrink-0 rounded-lg px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${active ? 'bg-accent text-accent-contrast' : 'text-muted hover:bg-surface-muted hover:text-ink'}`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <div className="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
-        <nav
-          aria-label="Discovery rail"
-          className="overflow-hidden rounded-2xl border border-border bg-surface/90 lg:sticky lg:top-24"
-        >
-          <div className="border-b border-border p-4">
-            <div className="archive-eyebrow">Discovery rail</div>
-            <p className="mt-3 text-sm leading-6 text-muted">
-              {periodOptionsLoading
-                ? 'Loading periods…'
-                : `${searchedPeriodOptions.length} ${selectedPeriodKindLabel.toLowerCase()} windows`}
-            </p>
-            <label className="sr-only" htmlFor="period-search">
-              Search periods
-            </label>
-            <input
-              id="period-search"
-              className="form-control mt-3"
-              type="search"
-              value={periodSearch}
-              onChange={(event) => setPeriodSearch(event.target.value)}
-              placeholder="Search periods"
-            />
-          </div>
-          <div className="max-h-[32rem] overflow-y-auto">
-            {periodOptionsError && (
-              <div className="border-b border-border p-4">
-                <AsyncError
-                  onRetry={() => setPeriodOptionsRetry((value) => value + 1)}
-                  retryLabel="Retry predefined periods"
-                >
-                  {periodOptionsError}
-                </AsyncError>
-              </div>
-            )}
-            {searchedPeriodOptions.length > 0 ? (
-              searchedPeriodOptions.map((option) => {
-                const active = option.slug === (currentPeriod?.slug ?? data.selected_period?.slug);
-                return (
-                  <button
-                    key={option.slug}
-                    type="button"
-                    onClick={() => void selectPeriodBySlug(option.slug)}
-                    aria-pressed={active}
-                    className={`period-button ${active ? 'period-button-active' : ''}`}
-                    disabled={refreshing}
-                  >
-                    <span className="block text-sm font-semibold text-ink">{option.label}</span>
-                    <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.12em] text-subtle">
-                      {periodKindLabel(option.kind)} · {formatCount(option.video_count, 'VOD')}
-                    </span>
-                    {option.description && (
-                      <span className="mt-2 line-clamp-2 block text-xs leading-5 text-muted">
-                        {option.description}
-                      </span>
-                    )}
-                  </button>
-                );
-              })
-            ) : (
-              <div className="p-4 text-sm leading-6 text-muted">
-                {periodOptionsLoading
-                  ? 'Loading predefined periods…'
-                  : periodOptionsError
-                    ? 'Predefined periods are temporarily unavailable.'
-                    : 'No predefined periods are available for this kind yet.'}
-              </div>
-            )}
-          </div>
-        </nav>
-
-        <div className="min-w-0 space-y-5">
-          <section aria-label="Selected period panel" className="archive-section">
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(17rem,0.8fr)]">
-              <div>
-                <div className="archive-eyebrow">Current window</div>
-                <h2 className="mt-2 text-2xl font-bold text-ink">
-                  {currentPeriod?.label ?? 'Latest archive window'}
-                </h2>
-                <p className="mt-3 font-mono text-xs uppercase tracking-[0.1em] text-subtle">
-                  {selectedPeriodSummary}
-                </p>
-                <p className="mt-5 max-w-3xl text-base leading-7 text-muted">
-                  {selectedPeriodNarrative ||
-                    (selectedPeriodIsEmpty
-                      ? 'No archived VODs were found for this period. Try a nearby window.'
-                      : 'A calculated snapshot of the strongest topics and cited moments in this archive window.')}
-                </p>
-              </div>
-              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border">
-                {[
-                  ['VODs', formatNumber(selectedPeriodVods)],
-                  ['Runtime', formatAggregateDuration(selectedPeriodDuration)],
-                  ['Labels', formatNumber(topics.length)],
-                  ['Evidence', formatNumber(selectedPeriodEvidence.length)],
-                ].map(([label, value]) => (
-                  <div key={label} className="bg-surface-muted p-4">
-                    <dt className="meta-label">{label}</dt>
-                    <dd className="mt-2 font-mono text-lg font-semibold text-ink">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </section>
-
-          <section id="topics" className="archive-section space-y-5">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <div className="archive-eyebrow">Label discovery</div>
-                <h2 className="mt-3 text-xl font-semibold tracking-[-0.025em] text-ink">
-                  Related topics and stream labels
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-muted">
-                  Subjects found in this period. Shuffle to explore beyond the leading topics.
-                </p>
-              </div>
-              <div className="font-mono text-xs uppercase tracking-[0.18em] text-subtle">
-                {formatNumber(topics.length)} labels
-                <button
-                  type="button"
-                  className="btn-ghost ml-2"
-                  onClick={shuffleTopics}
-                  disabled={topics.length < 2}
-                >
-                  Shuffle topics
-                </button>
-              </div>
-            </div>
-
-            {topics.length > 0 ? (
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {topics.slice(0, topicLimit).map((topic) => (
-                  <Link key={topic.slug} to={topicHref(topic.label)} className="signal-card">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <span className="source-pill">{topicKindLabel(topic.kind)}</span>
-                        <h3 className="mt-3 text-xl font-semibold tracking-[-0.035em] text-ink group-hover:text-accent">
-                          {topic.label}
-                        </h3>
-                      </div>
-                    </div>
-                    <div className="mt-5 grid grid-cols-3 gap-3 border-y border-border/70 py-3">
-                      <div>
-                        <div className="meta-label">Moments</div>
-                        <div className="mt-1 font-mono text-sm text-ink">
-                          {formatNumber(topic.total_moments)}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="meta-label">VODs</div>
-                        <div className="mt-1 font-mono text-sm text-ink">
-                          {formatNumber(topic.total_videos)}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="meta-label">90d</div>
-                        <div className="mt-1 font-mono text-sm text-ink">
-                          {formatNumber(topic.recent_mentions_90d)}
-                        </div>
-                      </div>
-                    </div>
-                    {topic.evidence[0] ? (
-                      <blockquote className="mt-4 line-clamp-3 font-serif text-sm leading-6 text-muted">
-                        “{topic.evidence[0].snippet}”
-                      </blockquote>
-                    ) : (
-                      <p className="mt-4 text-sm text-muted">
-                        Open the topic map to inspect this label across the archive.
-                      </p>
-                    )}
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
-                No topic cards are available for this window yet.
-              </div>
-            )}
-            {topics.length > topicLimit && (
-              <button
-                type="button"
-                className="btn-secondary w-full"
-                onClick={() => setTopicLimit((value) => value + 6)}
-              >
-                Load more topics
-              </button>
-            )}
-          </section>
-
-          <section className="archive-section space-y-5">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <div className="archive-eyebrow">Source material</div>
-                <h2 className="mt-3 text-xl font-semibold tracking-[-0.025em] text-ink">
-                  VODs and cited moments
-                </h2>
-              </div>
-              <div className="font-mono text-xs uppercase tracking-[0.18em] text-subtle">
-                {formatCount(selectedPeriodVods, 'VOD')} in this period
-              </div>
-            </div>
-
-            {currentPeriod ? (
-              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,0.7fr)]">
-                {currentPeriod?.date_from && currentPeriod?.date_to ? (
-                  <PeriodVods
-                    key={`${currentPeriod.slug}:${currentPeriod.date_from}:${currentPeriod.date_to}`}
-                    dateFrom={currentPeriod.date_from}
-                    dateTo={currentPeriod.date_to}
-                  />
-                ) : (
-                  <p className="text-sm text-muted">Choose a dated period to browse its VODs.</p>
-                )}
-
-                <div className="overflow-hidden rounded-xl border border-border bg-surface-muted/40">
-                  <div className="border-b border-border px-4 py-3">
-                    <div className="archive-rule-title">Cited moments</div>
-                  </div>
-                  {selectedPeriodEvidence.length > 0 ? (
-                    selectedPeriodEvidence.slice(0, evidenceLimit).map((moment, index) => (
-                      <Link
-                        key={`${moment.video.id}-${moment.start_ms}`}
-                        to={evidenceHref(moment)}
-                        aria-label={`Open cited moment at ${formatTimestamp(moment.start_ms)} in ${moment.video.title || 'VOD'}`}
-                        className="group grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 border-b border-border/70 p-4 last:border-b-0 hover:bg-surface-muted"
-                      >
-                        <div>
-                          <div className="font-mono text-[9px] text-subtle">
-                            {String(index + 1).padStart(2, '0')}
-                          </div>
-                          <div className="mt-1 font-mono text-xs font-semibold text-warning">
-                            {formatTimestamp(moment.start_ms)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="line-clamp-2 text-sm leading-6 text-ink">
-                            {moment.snippet}
-                          </div>
-                          <div className="mt-2 line-clamp-1 text-xs text-subtle group-hover:text-accent">
-                            {moment.video.title || 'Untitled VOD'} →
-                          </div>
-                        </div>
-                      </Link>
-                    ))
-                  ) : (
-                    <div className="p-5 text-sm leading-6 text-muted">
-                      No cited moments are available for this selected period yet.
-                    </div>
-                  )}
-                  {selectedPeriodEvidence.length > evidenceLimit && (
-                    <button
-                      type="button"
-                      className="btn-secondary m-3 w-[calc(100%-1.5rem)]"
-                      onClick={() => setEvidenceLimit((value) => value + 5)}
-                    >
-                      Show more evidence
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
-                No calculated source material is available for this period yet.
-              </div>
-            )}
-          </section>
-
-          <section className="archive-section">
-            <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
-              <div>
-                <div className="archive-eyebrow">Discovery facets</div>
-                <h2 className="mt-3 text-2xl font-semibold tracking-[-0.04em] text-ink">
-                  People and tags
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-muted">
-                  Open a facet as a transcript search.
-                </p>
-              </div>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <div className="archive-rule-title">People</div>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {data.people?.length ? (
-                      data.people.map((person) => (
-                        <Link
-                          key={person.slug}
-                          to={facetHref(person.display_name)}
-                          className="metadata-link"
-                        >
-                          {person.display_name}
-                        </Link>
-                      ))
-                    ) : (
-                      <span className="text-sm text-muted">No people facets yet.</span>
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <div className="archive-rule-title">Tags</div>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {data.tags?.length ? (
-                      data.tags.map((tag) => (
-                        <Link key={tag.slug} to={facetHref(tag.label)} className="metadata-link">
-                          #{tag.label}
-                        </Link>
-                      ))
-                    ) : (
-                      <span className="text-sm text-muted">No tag facets yet.</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-      </div>
+      {missing ? (
+        <p role="alert">
+          This period is unavailable.{' '}
+          <Link to="/explore" className="action-link">
+            Discover recent coverage
+          </Link>
+        </p>
+      ) : custom ? (
+        <Edition
+          key={params.toString()}
+          discover={false}
+          periods={[]}
+          from={from}
+          to={to}
+          groupBy={params.get('granularity') === 'week' ? 'week' : 'month'}
+        />
+      ) : data && view === 'topics' ? (
+        <ExploreTopics directory data={data} topics={uniqueTopics(data)} />
+      ) : selected ? (
+        <Edition
+          key={selected.slug}
+          data={data}
+          discover={discover}
+          periods={periods}
+          from={selected.date_from}
+          to={selected.date_to}
+        />
+      ) : (
+        data && (
+          <>
+            <p role="status">No featured broadcasts available.</p>
+            <FeaturedEvents periods={periods} />
+          </>
+        )
+      )}
     </div>
   );
 }
