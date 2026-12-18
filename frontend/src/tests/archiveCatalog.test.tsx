@@ -102,6 +102,88 @@ it('shows operator budgets and queue state without a resume action', async () =>
   expect(screen.queryByRole('button', { name: /resume/i })).toBeNull();
 });
 
+it('shows free provider capacity, safeguards, and recent failures when supported', async () => {
+  respond({
+    status: 'paused',
+    reason: 'credit_exhausted',
+    jobs: { parked: 3 },
+    usage: {
+      attempts_24h: 3,
+      recorded_cost_usd_24h: 0.3,
+      reserved_cost_usd_24h: 0.1,
+      recent_finished: 3,
+      recent_failures: 1,
+    },
+    daily_limit: 5,
+    attempt_limit: 20,
+    recordings: 80,
+    chaptered: 32,
+    review: 10,
+    free_inference: {
+      enabled: true,
+      active_route: 'glm-5.3',
+      estimated_savings_usd: 12.34,
+      reviews: [
+        {
+          video_id: 'video-id',
+          title: 'Union debate',
+          route: 'gpt-oss-120b',
+          entities: [{ label: 'UN', kind: 'organization' }],
+          aliases: [{ label: 'UN', canonical: 'United Nations' }],
+          flagged_chapters: [1],
+        },
+      ],
+      providers: [
+        {
+          route: 'glm-5.3',
+          provider: 'OpenRouter',
+          model: 'z-ai/glm-5.3:free',
+          status: 'ready',
+          reason: null,
+          available_at: null,
+          unit: 'requests',
+          limit: 1000,
+          used: 70,
+          completed: 10,
+          failed: 1,
+          avg_seconds: 12.6,
+        },
+        {
+          route: 'qwen3.8-27b',
+          provider: 'Cloudflare Workers AI',
+          model: '@cf/qwen/qwen3.8-27b',
+          status: 'cooldown',
+          reason: 'daily_quota',
+          available_at: '2026-12-19T00:00:00Z',
+          unit: 'neurons',
+          limit: 10000,
+          used: 10000,
+          completed: 0,
+          failed: 2,
+          avg_seconds: null,
+        },
+      ],
+      failures: [{ video_id: 'video-id', route: 'qwen3.8-27b', reason: 'daily quota' }],
+    },
+  });
+  open(<AdminIntelligence />);
+  expect(await screen.findByRole('heading', { name: 'Free inference' })).toBeVisible();
+  expect(screen.getByText('Union debate')).toBeVisible();
+  expect(screen.getByText(/Possible alias · UN → United Nations/)).toBeInTheDocument();
+  expect(screen.getByText(/Check chapter evidence · 2/)).toBeInTheDocument();
+  expect(screen.getByText(/Enabled.*last used · glm-5.3/)).toBeVisible();
+  expect(screen.getByText(/Estimated paid inference avoided.*12.34/)).toBeVisible();
+  expect(screen.getByRole('progressbar', { name: 'glm-5.3 daily capacity' })).toHaveAttribute(
+    'aria-valuenow',
+    '70'
+  );
+  expect(screen.getByText(/daily quota.*available/)).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Recording video-id' })).toHaveAttribute(
+    'href',
+    '/v/video-id'
+  );
+});
+
 it('includes a matching recording once and skips pinned and excluded videos', async () => {
   const collection = collections[0];
   const groups = [collection.moments[0].video_id, 'excluded', 'new'].map((id) => ({
