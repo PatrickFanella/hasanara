@@ -16,7 +16,16 @@
 			reverse_proxy hasanara-api:8000
 		}
 		handle {
-			reverse_proxy hasanara-web:80
+			# Pages go through the analytics proxy, or straight to the web container if it is down.
+			reverse_proxy 172.28.0.12:8080 hasanara-web:80 {
+				lb_policy first
+				lb_try_duration 5s
+				fail_duration 30s
+				# A stopped container must fail fast enough to try the next one.
+				transport http {
+					dial_timeout 1s
+				}
+			}
 		}
 	}
 }

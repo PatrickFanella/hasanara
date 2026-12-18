@@ -1,6 +1,24 @@
 # Almaz after cutover, used by "bin/compose-aws worker". The core contract fixes
 # the database host name to "db"; this points that name at AWS over Tailscale.
+x-aws-db: &aws-db
+    - db:${AWS_DB_IP:?AWS_DB_IP is required}
+
 services:
     worker:
-        extra_hosts:
-            - db:${AWS_DB_IP:?AWS_DB_IP is required}
+        extra_hosts: *aws-db
+
+    # The API on AWS cannot delete audio stored here.
+    media-cleanup:
+        image: ${HASANARA_API_IMAGE:?run through bin/compose-aws}
+        container_name: hasanara-media-cleanup
+        restart: unless-stopped
+        mem_limit: 128m
+        healthcheck:
+            disable: true
+        environment:
+            DATABASE_URL: postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@db:5432/transcripts
+        extra_hosts: *aws-db
+        command: [python3, /prune_deleted_media.py]
+        volumes:
+            - ./data:/data
+            - ./deploy/aws/prune_deleted_media.py:/prune_deleted_media.py:ro

@@ -26,6 +26,7 @@ def load(path: Path):
 
 validate = load(ROOT / "scripts" / "validate.py")
 preflight = validate.load_preflight()
+prune = load(ROOT / "deploy" / "aws" / "prune_deleted_media.py").prune
 ENV = {
     **validate.INERT_VALUES,
     "SOURCE_WALG_S3_PREFIX": "s3://inert/almaz",
@@ -33,6 +34,7 @@ ENV = {
     "TAILSCALE_IP": "100.64.0.1",
     "AWS_DB_IP": "100.64.0.2",
     "CLOUDFLARE_TUNNEL_TOKEN": "inert",
+    "RYBBIT_ORIGIN": "http://100.64.0.3:3015",
     # A stale image in the env file must never win over the manifests.
     "HASANARA_API_IMAGE": "stale.invalid/api:old",
 }
@@ -67,7 +69,7 @@ class ComposeAwsTest(unittest.TestCase):
         manifest = json.loads((ROOT / "release-images.json").read_text())
         core = set(services) & set(preflight.SERVICE_ROLES)
         self.assertEqual(core, preflight.BASE_SERVICES - {"worker"})
-        self.assertEqual(set(services) - core, {"web", "caddy", "cloudflared"})
+        self.assertEqual(set(services) - core, {"web", "analytics", "caddy", "cloudflared"})
         preflight.validate_rendered_services({"services": services}, core, manifest)
         self.assertEqual(services["web"]["image"], json.loads((ROOT / "web-image.json").read_text())["image"])
 
@@ -88,6 +90,21 @@ class ComposeAwsTest(unittest.TestCase):
 
     def test_promote_needs_explicit_confirmation(self):
         self.assertEqual(self.run_wrapper("promote").returncode, 64)
+
+
+class PruneDeletedMediaTest(unittest.TestCase):
+    def test_removes_only_recorded_files_inside_the_media_directory(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            media = Path(scratch, "data")
+            (media / "a").mkdir(parents=True)
+            deleted, kept, outside = media / "a/raw.m4a", media / "a/keep.wav", Path(scratch, "outside")
+            for path in (deleted, kept, outside):
+                path.write_text("x")
+            (media / "link").symlink_to(outside)
+            paths = [str(deleted), str(outside), str(media / "../outside"), str(media / "link"), str(media), str(media / "gone")]
+            self.assertEqual(prune(paths, media), 1)
+            self.assertFalse(deleted.exists())
+            self.assertTrue(kept.exists() and outside.exists())
 
 
 if __name__ == "__main__":

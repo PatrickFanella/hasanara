@@ -16,7 +16,8 @@ PostgreSQL -> WAL-G -> Cloudflare R2 (its own path)
 | `deploy/aws/stack.yaml` | CloudFormation: host, data volume, Session Manager role, security group with no inbound rules |
 | `deploy/aws/docker-compose.aws.yml` | Overlay for the AWS host |
 | `deploy/aws/docker-compose.follow.yml` | Read-only copy of the Almaz database before cutover |
-| `deploy/aws/docker-compose.worker.yml` | Points the Almaz worker at the AWS database |
+| `deploy/aws/docker-compose.worker.yml` | Almaz after cutover: the worker on the AWS database, plus hourly deletion of audio for recordings removed through the site |
+| `deploy/aws/analytics/` | Adds the Rybbit tracker to pages, as `umami-site-proxy` does on Almaz |
 | `bin/compose-aws` | Runs each step and refuses unsafe order |
 
 ## Cost
@@ -37,9 +38,8 @@ These do not block building and testing the AWS copy.
 
 1. **Almaz backups.** On 2026-12-18 a `wal-g wal-push` on Almaz had hung for over four hours and WAL archiving was stalled. The AWS copy reads that archive, so archiving must be current. The AWS overlay puts a five-minute limit on each upload.
 2. **Web releases.** The release pipeline deploys `hasanara-web` to Almaz only. Point it at AWS, or update `web-image.json` and run `bin/compose-aws pull web` and `bin/compose-aws up` there.
-3. **Deleted recordings.** The API deletes a recording's audio from its own disk. On AWS it will find no file and mark the cleanup complete, leaving the audio on Almaz. Fix this in Rekolekt, or delete the Almaz file by hand for each removal.
-4. **Analytics.** The Almaz proxy adds the Rybbit script to pages. The AWS setup does not, so page views stop being counted until an equivalent is added.
-5. **Image registry.** Images come from `git.subcult.tv`, which runs at home. Running containers do not need it, but new deployments on AWS do.
+3. **Analytics access.** NUC accepts Rybbit connections only from approved hosts. Allow the AWS host's Tailscale address to reach its port 3015, or page views stop being counted. The site works either way.
+4. **Image registry.** Images come from `git.subcult.tv`, which runs at home. Running containers do not need it, but new deployments on AWS do.
 
 ## 1. Prepare the AWS project
 
@@ -81,6 +81,7 @@ docker login git.subcult.tv
 | `WALG_S3_PREFIX` | A new, empty path, such as the old one with `-aws` added |
 | `TAILSCALE_IP` | Output of `tailscale ip -4` on this host |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Token of the new tunnel |
+| `RYBBIT_ORIGIN` | `http://<NUC Tailscale address>:3015` |
 | `HASANARA_DIARIZATION_ENV_FILE` | Path of the copied file |
 
 `bin/compose-aws` refuses to run if the two backup paths match.
@@ -131,12 +132,12 @@ docker exec hasanara-db psql -U postgres -d transcripts -c 'SELECT last_archived
 bin/compose-aws exec backup /scripts/walg_base_backup.sh
 ```
 
-10. **Almaz:** update this checkout, set `AWS_DB_IP` in `.env.prod` to the AWS host's Tailscale address, and run `bin/compose-aws worker`. Confirm that a new recording reaches `completed`.
+10. **Almaz:** update this checkout, set `AWS_DB_IP` in `.env.prod` to the AWS host's Tailscale address, and run `bin/compose-aws worker`. Confirm that a new recording reaches `completed` and that `docker logs hasanara-media-cleanup` shows no failures.
 
 ## Roll back
 
 - **Before `promote`:** rename `dbdata.retired` back, start the Almaz containers and leave the Cloudflare route alone. Nothing is lost.
-- **After `promote`:** the AWS database holds the newest data. Stop the writers on AWS and the Almaz worker, dump the AWS database, restore it on Almaz, then move the Cloudflare route back. Starting the retired copy instead discards everything written since cutover.
+- **After `promote`:** the AWS database holds the newest data. Stop the writers on AWS and, on Almaz, `hasanara-worker` and `hasanara-media-cleanup`. Dump the AWS database, restore it on Almaz, then move the Cloudflare route back. Starting the retired copy instead discards everything written since cutover.
 
 Keep `dbdata.retired` until the AWS copy has run for two weeks and a restore from its own backups has been tested.
 

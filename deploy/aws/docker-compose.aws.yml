@@ -68,6 +68,19 @@ services:
             - ./branding/assets:/usr/share/nginx/html/branding:ro
             - ./branding:/config/branding:ro
 
+    analytics:
+        image: nginx@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+        container_name: hasanara-analytics
+        restart: unless-stopped
+        environment:
+            RYBBIT_ORIGIN: ${RYBBIT_ORIGIN:?RYBBIT_ORIGIN is required}
+        networks:
+            management:
+                ipv4_address: 172.28.0.12
+        volumes:
+            - ./deploy/aws/analytics/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+            - ./deploy/aws/analytics/bootstrap.js:/etc/analytics/bootstrap.js:ro
+
     caddy:
         image: caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
         container_name: hasanara-caddy

@@ -8,7 +8,7 @@
 #   up        start the full AWS stack on a promoted database
 #   pull|ps|logs|images|config|exec ...   plain Compose commands
 # On Almaz after cutover:
-#   worker    start only the GPU worker, connected to the AWS database
+#   worker    start only the GPU worker and its media cleanup, connected to the AWS database
 set -Eeuo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -83,7 +83,7 @@ case $command in
             || die 'the database is missing or still following Almaz; finish seed, follow and promote first'
         stack up -d --no-build
         ;;
-    worker) worker up -d --no-build --no-deps worker ;;
+    worker) worker up -d --no-build --no-deps worker media-cleanup ;;
     pull | ps | logs | images | config | exec) stack "$command" "$@" ;;
     *) die "unknown command: $command" ;;
 esac
