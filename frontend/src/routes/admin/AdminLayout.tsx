@@ -68,6 +68,14 @@ export default function AdminLayout() {
             className={({ isActive }) =>
               `nav-link rounded-md px-3 py-2 ${isActive ? 'bg-surface-muted font-semibold text-ink' : ''}`
             }
+            to="/admin/intelligence"
+          >
+            Archive health
+          </NavLink>
+          <NavLink
+            className={({ isActive }) =>
+              `nav-link rounded-md px-3 py-2 ${isActive ? 'bg-surface-muted font-semibold text-ink' : ''}`
+            }
             to="/admin/labels"
           >
             Labels

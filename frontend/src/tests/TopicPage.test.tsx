@@ -76,6 +76,7 @@ describe('TopicPage', () => {
     });
 
     vi.spyOn(http, 'get').mockImplementation(((path: string) => {
+      if (path.startsWith('archive/entities/')) return new Response(null, { status: 404 }) as never;
       if (path === 'auth/me') {
         return { json: vi.fn().mockResolvedValue({ user: null }) } as never;
       }
@@ -393,6 +394,7 @@ describe('TopicPage', () => {
 
   it('saves a topic moment remotely for an authenticated user', async () => {
     vi.mocked(http.get).mockImplementation(((path: string) => {
+      if (path.startsWith('archive/entities/')) return new Response(null, { status: 404 }) as never;
       if (path === 'auth/me') {
         return { json: vi.fn().mockResolvedValue({ user: { id: 'user-1' } }) } as never;
       }
@@ -435,6 +437,7 @@ describe('TopicPage', () => {
 
   it('records opinion corrections and retractions with reasons and revision history', async () => {
     vi.mocked(http.get).mockImplementation(((path: string) => {
+      if (path.startsWith('archive/entities/')) return new Response(null, { status: 404 }) as never;
       if (path === 'auth/me') {
         return {
           json: vi.fn().mockResolvedValue({

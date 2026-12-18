@@ -56,5 +56,9 @@ export function topicKindLabel(kind?: string | null) {
   if (value.includes('series')) return 'Series';
   if (value.includes('category')) return 'Category';
   if (value.includes('person')) return 'Person';
+  if (value === 'org') return 'Organization';
+  if (value === 'meme') return 'Meme';
+  if (['game', 'place', 'issue', 'event'].includes(value))
+    return value[0].toUpperCase() + value.slice(1);
   return 'Topic';
 }

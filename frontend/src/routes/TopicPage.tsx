@@ -17,6 +17,7 @@ import {
   TopicStatsGrid,
   TopicTimeline,
 } from '../components/archive';
+import SubjectPanel from '../components/archive/SubjectPanel';
 import TopicConnections from '../components/archive/TopicConnections';
 import type { OpinionHistoryItem } from '../types/api';
 import HighlightedSnippet from '../components/HighlightedSnippet';
@@ -162,6 +163,11 @@ export default function TopicPage() {
 
         <TopicStatsGrid mentionMap={mentionMap} topic={topic} loading={loading} />
       </section>
+
+      <SubjectPanel
+        key={'subject:' + (timelineParams.get('entity') || topic)}
+        name={timelineParams.get('entity') || topic}
+      />
 
       {(error || mentions.isError) && (
         <div className="alert-warning" role="alert">

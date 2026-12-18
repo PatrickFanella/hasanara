@@ -1,3 +1,4 @@
+import SubjectPanel from './SubjectPanel';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   changes,
@@ -63,6 +64,51 @@ function MomentLink({ pick, term }: { pick: Match; term: string }) {
 
 export default function ExploreTrends() {
   const [params, setParams] = useSearchParams();
+  const entity = params.get('entity');
+  const lookup = (
+    <form
+      role="search"
+      aria-label="Live subject coverage"
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const key = String(new FormData(event.currentTarget).get('entity') || '').trim();
+        if (key) setParams({ view: 'trends', entity: key });
+      }}
+    >
+      <label className="min-w-0 grow">
+        <span className="mb-1 block text-sm font-semibold">
+          Monthly coverage for any catalog subject
+        </span>
+        <input
+          key={entity}
+          className="form-control min-h-11 w-full"
+          maxLength={120}
+          required
+          type="search"
+          name="entity"
+          placeholder="Name or alias"
+          defaultValue={entity ?? ''}
+        />
+      </label>
+      <button type="submit" className="btn-secondary min-h-11">
+        Show coverage
+      </button>
+      <Link className="action-link inline-flex min-h-11 items-center" to="/explore?view=topics">
+        Browse subjects
+      </Link>
+    </form>
+  );
+  if (entity)
+    return (
+      <div className="space-y-4">
+        {lookup}
+        <SubjectPanel key={entity} name={entity} trend />
+        <Link className="action-link" to="/explore?view=trends">
+          Back to transcript trends
+        </Link>
+      </div>
+    );
   const current = months.find((m) => m.month === params.get('month')) ?? latest;
   const term = terms.find((t) => t.toLowerCase() === params.get('q')?.toLowerCase()) ?? 'Trump';
   const year = current.month.slice(0, 4);
@@ -84,6 +130,7 @@ export default function ExploreTrends() {
   const cuts = deepCuts(months, term).filter(({ pick }) => pick.video !== selected?.video);
   return (
     <div className="space-y-6">
+      {lookup}
       <section className="archive-section space-y-4" aria-labelledby="trend-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -101,7 +148,10 @@ export default function ExploreTrends() {
                 className="form-control mt-1 block min-h-11 w-full max-sm:px-1 max-sm:text-sm"
                 value={term}
                 onChange={(e) =>
-                  setParams({ view: 'trends', q: e.target.value, month: current.month })
+                  setParams(
+                    { view: 'trends', q: e.target.value, month: current.month },
+                    { flushSync: true }
+                  )
                 }
               >
                 {terms.map((t) => (
@@ -114,7 +164,9 @@ export default function ExploreTrends() {
               <select
                 className="form-control mt-1 block min-h-11 w-full max-sm:px-1 max-sm:text-sm"
                 value={current.month}
-                onChange={(e) => setParams({ view: 'trends', q: term, month: e.target.value })}
+                onChange={(e) =>
+                  setParams({ view: 'trends', q: term, month: e.target.value }, { flushSync: true })
+                }
               >
                 {months
                   .slice()

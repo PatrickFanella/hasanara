@@ -354,6 +354,54 @@ test("Discover puts playback before the first scroll and keeps all views in reac
   }
 });
 
+test("a catalog alias opens a canonical subject and a month of cited broadcasts", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.route("**/api/archive/discovery?**", (route) => {
+    const matches = new URL(route.request().url()).searchParams.get("q") === "solidarity";
+    return route.fulfill({
+      json: {
+        items: matches
+          ? [{ kind: "topic", topic: { slug: "labor-movement", label: "labor", kind: "topic", aliases: ["Solidarity"], evidence: [] } }]
+          : [],
+        page_info: { has_next_page: false, total_count: matches ? 1 : 0 },
+      },
+    });
+  });
+  await page.route("**/api/archive/entities/labor-movement?**", (route) =>
+    route.fulfill({
+      json: {
+        slug: "labor-movement",
+        label: "Labor movement",
+        kind: "topic",
+        parent: null,
+        children: [],
+        related: [],
+        roles: { subject: 1 },
+        total: 1,
+        months: [{ month: "2026-06", matched: 1, recordings: 8 }],
+        items: [{
+          video_id: seededVideo.id,
+          title: seededVideo.title,
+          broadcast_date: "2026-06-15",
+          start_ms: 12750,
+          role: "subject",
+          chapter: "The union vote",
+        }],
+      },
+    }),
+  );
+  await page.goto("/explore?view=topics");
+  await page.getByRole("searchbox", { name: "Filter topics and people" }).fill("Solidarity");
+  await page.getByRole("link", { name: "labor", exact: true }).click();
+  await page.getByRole("link", { name: /View monthly coverage/ }).click();
+  await page.getByRole("button", { name: "Jun 2026, 1 of 8 broadcasts" }).click();
+  await expect(page.getByText("1 of 8 broadcasts in 2026-06")).toBeVisible();
+  await expect(page.getByRole("link", { name: /The union vote/ })).toHaveAttribute("href", /t_ms=12750#moment-12750/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
+});
+
 test("Explore links collections, archive trends and comparison at mobile width", async ({
   page,
 }) => {

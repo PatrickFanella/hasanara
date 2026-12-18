@@ -1,3 +1,4 @@
+import CollectionMatches from './CollectionMatches';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -104,6 +105,7 @@ function CollectionDetail({ collection }: { collection: Collection }) {
           {queueMessage}
         </p>
       </div>
+      <CollectionMatches collection={collection} />
       <div className="grid gap-3 md:grid-cols-2">
         <section className="archive-section" aria-labelledby="collection-search-title">
           <h3 id="collection-search-title" className="archive-rule-title">

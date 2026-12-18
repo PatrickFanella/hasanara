@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { http } from '../../services/api';
+import { getEntityPage } from '../../features/admin/editorialApi';
+import CanonicalEntityEditor from './CanonicalEntityEditor';
 import type {
   ArchiveLabelAssignmentListResponse,
   ArchiveLabelAssignmentResponse,
@@ -45,6 +47,23 @@ function EvidencePreview({ evidence }: { evidence: Array<Record<string, unknown>
 }
 
 export default function AdminLabelIntelligence() {
+  const [editorAvailable, setEditorAvailable] = useState<boolean | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void getEntityPage({ limit: '1' }, controller.signal)
+      .then((response) => {
+        if (!controller.signal.aborted) setEditorAvailable(typeof response.has_more === 'boolean');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setEditorAvailable(false);
+      });
+    return () => controller.abort();
+  }, []);
+  if (editorAvailable === null) return <p role="status">Loading editorial workspace…</p>;
+  return editorAvailable ? <CanonicalEntityEditor /> : <LegacyLabelIntelligence />;
+}
+
+function LegacyLabelIntelligence() {
   const [labels, setLabels] = useState<ArchiveLabelResponse[]>([]);
   const [selectedLabel, setSelectedLabel] = useState<ArchiveLabelResponse | null>(null);
   const [assignments, setAssignments] = useState<ArchiveLabelAssignmentResponse[]>([]);

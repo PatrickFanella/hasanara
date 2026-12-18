@@ -39,6 +39,7 @@ const AdminEvents = lazy(() => import('./routes/admin/AdminEvents'));
 const AdminArchivePeriods = lazy(() => import('./routes/admin/AdminArchivePeriods'));
 const AdminUsers = lazy(() => import('./routes/admin/AdminUsers'));
 const AdminVideoMetadata = lazy(() => import('./routes/admin/AdminVideoMetadata'));
+const AdminIntelligence = lazy(() => import('./routes/admin/AdminIntelligence'));
 const AdminLabelIntelligence = lazy(() => import('./routes/admin/AdminLabelIntelligence'));
 const AdminChapterReview = lazy(() => import('./routes/admin/AdminChapterReview'));
 
@@ -229,6 +230,14 @@ const router = createBrowserRouter([
             element: (
               <Page>
                 <AdminVideoMetadata />
+              </Page>
+            ),
+          },
+          {
+            path: 'intelligence',
+            element: (
+              <Page>
+                <AdminIntelligence />
               </Page>
             ),
           },

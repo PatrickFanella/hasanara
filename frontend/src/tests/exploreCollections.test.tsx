@@ -1,17 +1,28 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { api, createQueryClient } from '../services';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import ExploreCollections from '../components/archive/ExploreCollections';
 import { collectionHref, collections } from '../features/archive/exploreCollections';
 import { playbackQueue } from '../services/playbackQueue';
 
 function openCollection(slug?: string) {
+  vi.spyOn(api, 'searchGrouped').mockResolvedValue({
+    total_moments: 0,
+    total_videos: 0,
+    groups: [],
+  });
   return render(
-    <MemoryRouter initialEntries={[collectionHref(slug)]}>
-      <ExploreCollections />
-    </MemoryRouter>
+    <QueryClientProvider client={createQueryClient()}>
+      <MemoryRouter initialEntries={[collectionHref(slug)]}>
+        <ExploreCollections />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('Explore collections', () => {
   it('falls back to the collection directory for an unknown slug', () => {

@@ -12,6 +12,7 @@ type ExploreCollection = {
   title: string;
   description: string;
   queries: string[];
+  excludeVideos?: string[];
   related: string[];
   moments: CollectionMoment[];
 };
