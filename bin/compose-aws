@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Run HasanAra's AWS split deployment. Runbook: docs/aws-hosting.md
+#
+# On the AWS host:
+#   seed      download the latest Almaz base backup into an empty data directory
+#   follow    start only the database, replaying Almaz's WAL archive
+#   promote   make the database writable (cutover; Almaz must be stopped first)
+#   up        start the full AWS stack on a promoted database
+#   pull|ps|logs|images|config|exec ...   plain Compose commands
+# On Almaz after cutover:
+#   worker    start only the GPU worker, connected to the AWS database
+set -Eeuo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+core=$root/core
+cd "$root"
+die() { printf '%s\n' "$1" >&2; exit 64; }
+[[ -f $core/docker-compose.yml ]] || die 'core submodule is not checked out; run: git submodule update --init'
+[[ -f .env.prod ]] || die '.env.prod is missing'
+
+setting() { sed -n "s/^$1=//p" .env.prod | tail -n 1; }
+image() { jq -er --arg role "$1" '.images[$role]' release-images.json; }
+web_image=$(jq -er .image web-image.json)
+api_image=$(image api); ingest_image=$(image ingest-cuda); ml_image=$(image ml-cuda)
+postgres_image=$(image postgres-walg); redis_image=$(image redis)
+
+# The image digests come from the committed manifests, not from .env.prod.
+clean_env=(env -i PATH="$PATH" HOME="$HOME" USER="${USER:-}" HASANARA_ENV_FILE=.env.prod
+    TRANSCRIPT_DEPLOY_ROOT="$root" TRANSCRIPT_CORE_DIR="$core"
+    HASANARA_API_IMAGE="$api_image" HASANARA_INGEST_IMAGE="$ingest_image" HASANARA_ML_IMAGE="$ml_image"
+    HASANARA_POSTGRES_IMAGE="$postgres_image" HASANARA_REDIS_IMAGE="$redis_image" HASANARA_WEB_IMAGE="$web_image")
+shared=(docker compose --project-name hasanara --project-directory "$root" --env-file .env.prod
+    --file "$core/docker-compose.yml" --file "$core/docker-compose.gtx1080.yml"
+    --file "$core/docker-compose.production.yml" --file docker-compose.client.yml
+    --file "$core/docker-compose.storage.yml" --file "$core/docker-compose.pitr.yml"
+    --file "$core/docker-compose.release.yml")
+stack() { "${clean_env[@]}" "${shared[@]}" --file deploy/aws/docker-compose.aws.yml "$@"; }
+follow() { "${clean_env[@]}" "${shared[@]}" --file deploy/aws/docker-compose.aws.yml --file deploy/aws/docker-compose.follow.yml "$@"; }
+worker() { "${clean_env[@]}" "${shared[@]}" --file deploy/aws/docker-compose.worker.yml "$@"; }
+
+require_separate_archives() {
+    local source target
+    source=$(setting SOURCE_WALG_S3_PREFIX); target=$(setting WALG_S3_PREFIX)
+    [[ -n $source && -n $target ]] || die 'SOURCE_WALG_S3_PREFIX and WALG_S3_PREFIX must both be set'
+    [[ ${source%/} != "${target%/}" ]] || die 'WALG_S3_PREFIX must differ from SOURCE_WALG_S3_PREFIX, or AWS would overwrite the Almaz backups'
+}
+# The database files belong to the container's postgres user, so look from inside.
+in_data_dir() {
+    # Without this, Docker would create the missing directory as root.
+    [[ -d docker-volumes/dbdata ]] || return 1
+    follow run --rm --no-deps -T --user postgres --entrypoint sh db -ec "$1"
+}
+
+command=${1:-}
+[[ -n $command ]] || { sed -n '2,13p' "${BASH_SOURCE[0]}" >&2; exit 64; }
+shift
+case $command in
+    seed)
+        require_separate_archives
+        mkdir -p docker-volumes/dbdata docker-volumes/redis-data backups data cache/hf
+        # shellcheck disable=SC2016 # PGDATA expands in the container.
+        follow run --rm --no-deps -T --entrypoint sh db -ec 'chown postgres:postgres "$PGDATA"; chmod 700 "$PGDATA"'
+        # shellcheck disable=SC2016
+        in_data_dir '[ -z "$(ls -A "$PGDATA")" ] || { echo "data directory is not empty" >&2; exit 1; }
+            wal-g backup-fetch "$PGDATA" LATEST; touch "$PGDATA/standby.signal"'
+        ;;
+    follow)
+        require_separate_archives
+        # shellcheck disable=SC2016
+        in_data_dir '[ -s "$PGDATA/PG_VERSION" ] && [ -e "$PGDATA/standby.signal" ]' \
+            || die 'no unpromoted copy of the database here; run seed first'
+        follow up -d --no-deps db
+        ;;
+    promote)
+        [[ ${1:-} == --almaz-is-stopped ]] || die 'stop all writers on Almaz first, then run: promote --almaz-is-stopped'
+        [[ $(follow exec -T db psql -U postgres -d transcripts -Atc 'SELECT pg_promote(true, 300)') == t ]] \
+            || die 'promotion failed'
+        ;;
+    up)
+        require_separate_archives
+        # shellcheck disable=SC2016
+        in_data_dir '[ -s "$PGDATA/PG_VERSION" ] && [ ! -e "$PGDATA/standby.signal" ]' \
+            || die 'the database is missing or still following Almaz; finish seed, follow and promote first'
+        stack up -d --no-build
+        ;;
+    worker) worker up -d --no-build --no-deps worker ;;
+    pull | ps | logs | images | config | exec) stack "$command" "$@" ;;
+    *) die "unknown command: $command" ;;
+esac

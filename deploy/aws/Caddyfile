@@ -1,0 +1,22 @@
+{
+	auto_https off
+	admin off
+	servers {
+		# Only the tunnel may supply the visitor address.
+		trusted_proxies static 172.28.0.11/32
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+# Plain HTTP: Cloudflare terminates TLS and the tunnel encrypts the rest.
+:80 {
+	route {
+		import /etc/caddy/crawl-controls.caddy
+		handle_path /api/* {
+			reverse_proxy hasanara-api:8000
+		}
+		handle {
+			reverse_proxy hasanara-web:80
+		}
+	}
+}

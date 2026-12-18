@@ -1,0 +1,20 @@
+# Added by "bin/compose-aws follow" before cutover: the database replays Almaz's
+# WAL archive read-only. Archiving is off so nothing is written to that archive.
+services:
+    db:
+        environment:
+            WALG_S3_PREFIX: ${SOURCE_WALG_S3_PREFIX:?SOURCE_WALG_S3_PREFIX is required}
+        command: !override
+            - postgres
+            - -c
+            - archive_mode=off
+            - -c
+            - restore_command=timeout -k 10 300 wal-g wal-fetch "%f" "%p"
+            - -c
+            - recovery_target_time=
+            - -c
+            - hot_standby=on
+            - -c
+            - max_wal_size=4GB
+            - -c
+            - effective_cache_size=8GB

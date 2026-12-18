@@ -73,6 +73,10 @@ jobs:
           .validate-venv/bin/python -m pip install --quiet -c core/constraints.txt pydantic
       - name: Validate brand profile and production Compose contract
         run: .validate-venv/bin/python scripts/validate.py
+      - name: Test the AWS split deployment
+        run: |
+          "${{ steps.python.outputs.python-path }}" -B scripts/compose_aws.test.py
+          shellcheck bin/compose-aws
 
   frontend:
     name: Frontend checks and browser tests

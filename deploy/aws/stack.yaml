@@ -1,0 +1,175 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  HasanAra public site and database on one EC2 host - one host over RDS/ECS because the
+  existing Compose stack runs unchanged at about half the cost. Transcription stays on Almaz.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: Cloudflare Tunnel -> EC2 (Compose, EBS data) <- Tailscale <- Almaz GPU worker; backups -> Cloudflare R2
+    must:
+      - no inbound security group rules; web enters by tunnel, admin by Session Manager, DB by Tailscale
+      - no secrets in template, parameters or user data
+    ref:
+      - at: docs/aws-hosting.md
+        has: setup, migration, cutover and rollback steps
+
+Parameters:
+  ImageId:
+    Type: AWS::EC2::Image::Id
+    Description: Amazon Linux 2023 x86_64 AMI. Pinned so that a stack update cannot replace the host.
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Public subnet in VpcId. Changing it later replaces the host.
+  InstanceType:
+    Type: String
+    Default: t3a.xlarge
+    AllowedValues: [t3a.xlarge, m7a.xlarge, r7a.xlarge]
+    Description: x86_64 only; the release images have no arm64 build.
+  DataVolumeSize:
+    Type: Number
+    Default: 100
+    MinValue: 100
+    MaxValue: 1000
+    Description: GiB for the database, Redis and local dumps.
+
+Resources:
+  HostRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Session Manager access only; backups use R2 credentials from the host env file
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+
+  HostProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref HostRole]
+
+  HostSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: all connections start from the host (cloudflared, Tailscale, SSM agent)
+        must:
+          - keep ingress empty; PostgreSQL superuser login is reachable on this host
+    Properties:
+      GroupDescription: HasanAra host - outbound only
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - Description: Registry, Cloudflare, Tailscale, SSM and package downloads
+          IpProtocol: '-1'
+          CidrIp: 0.0.0.0/0
+
+  Host:
+    Type: AWS::EC2::Instance
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: 4 vCPU + 16 GiB fit the measured load; burst baseline 1.6 vCPU > ~1.1 vCPU seen on PostgreSQL
+        must:
+          - IMDS hop limit stays 1 so containers cannot read the host role
+        mutability:
+          ImageId: review-required
+          UserData: review-required
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref HostProfile
+      DisableApiTermination: true
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          SubnetId: !Ref SubnetId
+          AssociatePublicIpAddress: true
+          GroupSet: [!Ref HostSecurityGroup]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 30
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: !Ref AWS::StackName
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euxo pipefail
+
+          # The data volume attaches after the instance starts. Format it only when blank.
+          for _ in $(seq 60); do [ -b /dev/sdf ] && break; sleep 5; done
+          data=$(readlink -f /dev/sdf)
+          if [ -z "$(lsblk -no FSTYPE "$data")" ]; then mkfs.xfs "$data"; fi
+          mkdir -p /srv/hasanara
+          echo "UUID=$(blkid -s UUID -o value "$data") /srv/hasanara xfs defaults,noatime 0 2" >> /etc/fstab
+          mount /srv/hasanara
+          chown ec2-user:ec2-user /srv/hasanara
+
+          dnf install -y docker git jq
+          install -d /usr/local/lib/docker/cli-plugins
+          compose=/usr/local/lib/docker/cli-plugins/docker-compose
+          curl -fsSL -o "$compose" https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-x86_64
+          echo "cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359  $compose" | sha256sum -c -
+          chmod 0755 "$compose"
+
+          curl -fsSL -o /etc/yum.repos.d/tailscale.repo https://pkgs.tailscale.com/stable/amazon-linux/2023/tailscale.repo
+          dnf install -y tailscale
+
+          # Docker publishes PostgreSQL on the Tailscale address, which may come up after Docker.
+          echo 'net.ipv4.ip_nonlocal_bind = 1' > /etc/sysctl.d/90-hasanara.conf
+          sysctl --system
+
+          # Never start containers on an unmounted, empty data directory.
+          install -d /etc/systemd/system/docker.service.d
+          printf '[Unit]\nRequiresMountsFor=/srv/hasanara\n' > /etc/systemd/system/docker.service.d/data.conf
+          systemctl daemon-reload
+
+          usermod -aG docker ec2-user
+          systemctl enable --now docker tailscaled
+
+  DataVolume:
+    Type: AWS::EC2::Volume
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: holds the checkout, env file and database, so the host can be rebuilt without data loss
+        must:
+          - keep both Retain policies
+    Properties:
+      AvailabilityZone: !GetAtt Host.AvailabilityZone
+      VolumeType: gp3
+      Size: !Ref DataVolumeSize
+      Encrypted: true
+      Tags:
+        - Key: Name
+          Value: !Sub ${AWS::StackName}-data
+
+  DataAttachment:
+    Type: AWS::EC2::VolumeAttachment
+    Properties:
+      Device: /dev/sdf
+      InstanceId: !Ref Host
+      VolumeId: !Ref DataVolume
+
+Outputs:
+  InstanceId:
+    Value: !Ref Host
+  Connect:
+    Description: Open a shell on the host
+    Value: !Sub aws ssm start-session --region ${AWS::Region} --target ${Host}

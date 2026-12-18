@@ -1,0 +1,93 @@
+# AWS host overlay, applied last by bin/compose-aws. It replaces Almaz's
+# bindings, networks and memory limits, leaves the GPU worker on Almaz, and adds
+# the web container, Caddy and a Cloudflare Tunnel. Images stay digest-pinned.
+networks:
+    management: !override
+        name: hasanara-edge
+        ipam:
+            config:
+                - subnet: 172.28.0.0/24
+    dev: !override
+        name: hasanara-dev
+
+services:
+    db:
+        ports: !override
+            - ${TAILSCALE_IP:?TAILSCALE_IP is required}:5432:5432
+        mem_limit: 8g
+        memswap_limit: 8g
+        # Command-line settings win over the copied postgresql.auto.conf, which
+        # still holds a recovery target from an August restore.
+        # The timeout stops a hung upload from blocking the archive queue.
+        command: !override
+            - postgres
+            - -c
+            - archive_mode=on
+            - -c
+            - archive_command=timeout -k 10 300 wal-g wal-push '%p'
+            - -c
+            - archive_timeout=300s
+            - -c
+            - checkpoint_timeout=15min
+            - -c
+            - max_wal_size=4GB
+            - -c
+            - min_wal_size=1GB
+            - -c
+            - effective_cache_size=8GB
+            - -c
+            - recovery_target_time=
+
+    api:
+        ports: !override []
+        mem_limit: 3g
+        memswap_limit: 3g
+        environment:
+            FORWARDED_ALLOW_IPS: 172.28.0.10
+
+    backup:
+        # Each dump is about 5.5 GB. History lives in the WAL-G backups.
+        environment:
+            BACKUP_RETENTION_DAILY: '2'
+            BACKUP_RETENTION_WEEKLY: '1'
+            BACKUP_RETENTION_MONTHLY: '1'
+
+    # Runs on Almaz: deploy/aws/docker-compose.worker.yml.
+    worker:
+        profiles: [almaz-only]
+
+    web:
+        image: ${HASANARA_WEB_IMAGE:?run through bin/compose-aws}
+        container_name: hasanara-web
+        restart: unless-stopped
+        environment:
+            SITE_PROFILE_PATH: /config/branding/brand.json
+            FRONTEND_ORIGIN: https://hasanara.tv
+        networks: [management]
+        volumes:
+            - ./branding/assets:/usr/share/nginx/html/branding:ro
+            - ./branding:/config/branding:ro
+
+    caddy:
+        image: caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+        container_name: hasanara-caddy
+        restart: unless-stopped
+        networks:
+            management:
+                ipv4_address: 172.28.0.10
+        volumes:
+            - ./deploy/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+            - ./deploy/hasanara-crawl-controls.caddy:/etc/caddy/crawl-controls.caddy:ro
+            - ./frontend/public/robots.txt:/etc/caddy/sites/hasanara/robots.txt:ro
+
+    cloudflared:
+        image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+        container_name: hasanara-cloudflared
+        restart: unless-stopped
+        command: [tunnel, --no-autoupdate, run]
+        environment:
+            TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN is required}
+        networks:
+            management:
+                ipv4_address: 172.28.0.11
+        depends_on: [caddy]

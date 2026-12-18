@@ -1,0 +1,6 @@
+# Almaz after cutover, used by "bin/compose-aws worker". The core contract fixes
+# the database host name to "db"; this points that name at AWS over Tailscale.
+services:
+    worker:
+        extra_hosts:
+            - db:${AWS_DB_IP:?AWS_DB_IP is required}

@@ -15,6 +15,7 @@ This repository builds and deploys [HasanAra](https://hasanara.tv), a searchable
 | `release-images.json` | The deployed core release manifest, copied unchanged when a core release is adopted. Backend images come from here |
 | `web-image.json` | HasanAra's web image: digest, source commit and `frontend/` tree. Written by the web image workflow |
 | `bin/compose-prod` | Runs the core's guarded production helper for this directory; `web-preflight`, `deploy-web` and `web` manage the web project |
+| `bin/compose-aws`, `deploy/aws/` | Prepared [AWS split hosting](docs/aws-hosting.md): site and database on EC2, GPU worker on Almaz. Not deployed |
 | `scripts/operational-alerts.py` | [Operator email alerts](docs/operational-email.md) for availability and recovery |
 | `scripts/validate.py` | Validates the profile, overlay and web project against the pinned core without secrets |
 
