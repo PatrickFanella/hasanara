@@ -128,6 +128,12 @@ ALTER INDEX youtube_segments_caption_only_tsv_idx SET (gin_pending_list_limit = 
 
 To return to the database default, use `RESET (gin_pending_list_limit)` in place of each `SET` clause.
 
+## Search under host load
+
+The client overlay gives PostgreSQL and the API 4096 CPU shares each. Shares affect scheduling only when processes compete for CPU. The memory ceilings are 16 GiB for PostgreSQL and 8 GiB for the API, more than twice their observed peaks on Almaz when these limits were set. Each combined memory and swap limit matches its memory ceiling so the kernel cannot swap out more pages. Pages already in swap return as the services access them.
+
+Check each container's `memory.current`, `memory.peak` and `memory.events` under its cgroup after a large backfill or a change to database concurrency. Hitting a ceiling can cause an out-of-memory kill. To raise a ceiling without restarting, change both limits together with `docker update --memory` and `--memory-swap`, then match them in the overlay. To restore host defaults, remove the three resource settings from each service and recreate those services in a maintenance window.
+
 ## Deploy the web image
 
 The web container runs in its own Compose project, `hasanara-web`, outside the core `hasanara` project that the core release preflight validates. Core is headless: from Rekolekt `5d71685` on, its preflight accepts only the services in its manifest. Caddy proxies `hasanara.tv` to `hasanara-web:80` on the `management` network (through `umami-site-proxy`) and strips `/api` before proxying to `hasanara-api:8000`; the container name, network and host port stay as they were.

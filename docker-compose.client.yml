@@ -20,6 +20,12 @@ networks:
 services:
     db:
         shm_size: 512m
+        # Keep the 4 GiB PostgreSQL buffer pool out of swap. Equal limits
+        # disable new swap allocations while leaving room for query work.
+        mem_limit: 16g
+        memswap_limit: 16g
+        # Favor interactive searches during CPU contention on Almaz.
+        cpu_shares: 4096
         ports: !override
             - 10.0.0.200:15432:5432
 
@@ -28,6 +34,10 @@ services:
         volumes: *client-volumes
 
     api:
+        # Keep request handlers resident under the same host pressure.
+        mem_limit: 8g
+        memswap_limit: 8g
+        cpu_shares: 4096
         networks:
             - default
             - management
