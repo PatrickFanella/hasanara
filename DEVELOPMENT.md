@@ -60,6 +60,23 @@ The deploy checks refuse a `web-image.json` whose `frontend_tree` differs from t
 
 The [clip export flow](docs/clip-exports.md) requires an enabled Rekolekt clip worker; the web app starts downloads automatically and saves ranges independently of cached media. Completed exports also offer the producer's versioned provenance/caption JSON and a manual handoff to clpr's reviewed draft importer. The same guide records the required frontend checks and generated-fixture qualification.
 
+### Refresh the Explore trends index
+
+Trends loads [a dated snapshot](frontend/data/explore.json) only when a reader opens that view. Discover and Then & now still query the live API. Refresh the snapshot after a month closes, after a transcript backfill, or when a recording or chapter is withdrawn. The web build never connects to the archive database.
+
+From the repository root, run the [read-only export](frontend/scripts/explore-index.sql) against the HasanAra archive using a configured PostgreSQL connection. Review the diff and ship the snapshot with the web frontend.
+
+```sh
+psql -XAtq -v ON_ERROR_STOP=1 -f frontend/scripts/explore-index.sql > frontend/data/explore.json.new &&
+  jq -e 'type == "array" and length > 0' frontend/data/explore.json.new &&
+  mv frontend/data/explore.json.new frontend/data/explore.json
+npm --prefix frontend run test -- --run src/tests/exploreTrends.test.ts
+```
+
+The export uses dated recordings with transcripts and known durations through the last complete UTC month. It filters published topic mentions to whole terms, then counts distinct recording minutes by segment start time. Repeated words and overlapping captions in the same minute count once. The denominator includes all eligible recorded hours, including recordings without a match. Gaps in coverage stay absent. A citation points to the first match in the most densely matched ten-minute block for that month. Chapter titles come from published chapters. No transcript text goes into the snapshot.
+
+[Curated collections](frontend/src/features/archive/exploreCollections.ts) are edited separately. Check each pick against the source transcript and the Watch timestamp before publishing. Descriptions are editorial summaries.
+
 ## Social card
 
 The frontend image rasterizes `social-card.svg` with only DejaVu fonts installed, so the served file has its text converted to outlines. Edit `branding/social-card.source.svg`, then export it with the HasanAra pack fonts from SUBCULT Studio (Newsreader, Inter Tight; `branding/2026-10-01-packs/brands/hasanara/fonts`):

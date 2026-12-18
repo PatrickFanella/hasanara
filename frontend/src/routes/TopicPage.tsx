@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, apiAddFavorite, favorites, track, useAuth } from '../services';
-import type { GroupedSearchResponse, MentionMapResponse, SearchHit } from '../types/api';
+import type { SearchHit } from '../types/api';
 import {
   buildTimestampLink,
   formatDate,
@@ -17,6 +17,7 @@ import {
   TopicStatsGrid,
   TopicTimeline,
 } from '../components/archive';
+import TopicConnections from '../components/archive/TopicConnections';
 import type { OpinionHistoryItem } from '../types/api';
 import HighlightedSnippet from '../components/HighlightedSnippet';
 import { buildPlayMatchesLink, plainTextFromSnippet } from '../features/search/moments';
@@ -42,15 +43,21 @@ export default function TopicPage() {
   const granularity = timelineParams.get('granularity') === 'week' ? 'week' : 'month';
   const dateFrom = timelineParams.get('date_from') ?? '';
   const dateTo = timelineParams.get('date_to') ?? '';
-  const [mentionMap, setMentionMap] = useState<MentionMapResponse | null>(null);
-  const [grouped, setGrouped] = useState<GroupedSearchResponse | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
   const [feedback, setFeedback] = useState<string | null>(null);
   const [evidenceLimit, setEvidenceLimit] = useState(3);
   const { user, capabilities } = useAuth();
   const queryClient = useQueryClient();
+  const mentions = useQuery({
+    queryKey: ['topic-mention-map', topic],
+    enabled: Boolean(topic),
+    queryFn: () => api.getMentionMap(topic),
+    retry: false,
+  });
+  const mentionMap = mentions.data ?? null;
+  const loading = mentions.isLoading;
+  const topEpisodes = mentionMap?.top_episodes ?? [];
   const timeline = useQuery({
     queryKey: ['topic-timeline', topic, granularity, dateFrom, dateTo],
     enabled: Boolean(topic),
@@ -107,32 +114,6 @@ export default function TopicPage() {
     setTimelineParams(next);
   }
 
-  useEffect(() => {
-    if (!topic) return;
-    setLoading(true);
-    api
-      .getMentionMap(topic)
-      .then((map) => {
-        setMentionMap(map);
-        setGrouped({
-          total_moments: map.total_moments,
-          total_videos: map.total_videos,
-          groups: map.top_episodes,
-          query_time_ms: map.query_time_ms,
-        });
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        console.error('Failed to load topic page', err);
-        setMentionMap(null);
-        setGrouped(null);
-        setError('Topic page failed to load.');
-      })
-      .finally(() => setLoading(false));
-  }, [topic]);
-
-  const topEpisodes = mentionMap?.top_episodes ?? [];
-
   async function saveMoment(videoId: string, moment: SearchHit) {
     const key = `${videoId}:${moment.start_ms}:${moment.end_ms}`;
     try {
@@ -182,9 +163,9 @@ export default function TopicPage() {
         <TopicStatsGrid mentionMap={mentionMap} topic={topic} loading={loading} />
       </section>
 
-      {error && (
+      {(error || mentions.isError) && (
         <div className="alert-warning" role="alert">
-          {error}
+          {error ?? 'Topic page failed to load.'}
         </div>
       )}
       {feedback && (
@@ -192,6 +173,8 @@ export default function TopicPage() {
           {feedback}
         </div>
       )}
+
+      <TopicConnections key={topic} topic={topic} mentionMap={mentionMap} />
 
       <section className="surface-card grid gap-3 sm:grid-cols-3" aria-label="Timeline range">
         <label className="text-sm text-muted">
@@ -372,9 +355,9 @@ export default function TopicPage() {
             Open search
           </Link>
         </div>
-        {grouped?.groups?.length ? (
+        {topEpisodes.length > 0 ? (
           <div className="space-y-4">
-            {grouped.groups.slice(0, evidenceLimit).map((group) => (
+            {topEpisodes.slice(0, evidenceLimit).map((group) => (
               <div
                 key={group.video.id}
                 className="rounded-xl border border-border bg-surface-muted p-4"
@@ -453,7 +436,7 @@ export default function TopicPage() {
         ) : (
           <div className="text-muted">{loading ? 'Loading moments…' : 'No grouped results.'}</div>
         )}
-        {(grouped?.groups?.length ?? 0) > evidenceLimit && (
+        {topEpisodes.length > evidenceLimit && (
           <button
             type="button"
             className="btn-secondary w-full"

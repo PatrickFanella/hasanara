@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import TopicPage from '../routes/TopicPage';
 import { api } from '../services';
 import { favorites } from '../services/favorites';
 import { http } from '../services/api';
 import { renderWithProviders } from './test-utils';
+import type { ArchivePeriodOption, EpisodeSearchGroup, MentionMapResponse } from '../types/api';
 import axe from 'axe-core';
 
 let currentTopic = 'rent';
@@ -216,6 +217,106 @@ describe('TopicPage', () => {
       'href',
       '/search?q=rent'
     );
+  });
+
+  it('links related subjects and shows event coverage only with a dated spoken match', async () => {
+    const topic = 'rent & labor';
+    currentTopic = topic;
+    const map: MentionMapResponse = minimalMentionMap();
+    const original = map.top_episodes[0];
+    const episode = (
+      id: string,
+      broadcast_date: string,
+      title_match = false
+    ): EpisodeSearchGroup => ({
+      video: { ...original.video, id, youtube_id: id, broadcast_date },
+      moments: [{ ...original.moments[0], video_id: id, title_match }],
+    });
+    const spoken = episode('video-1', '2024-11-06');
+    spoken.video = {
+      ...spoken.video,
+      uploaded_at: '2024-11-09T00:00:00Z',
+      people: [{ slug: 'jane-doe', display_name: 'Jane Doe', aliases: [] }],
+      tags: [{ slug: 'housing', label: 'Housing', kind: 'topic' }],
+    };
+    const approximate = episode('video-3', '2024-11-11');
+    approximate.video.broadcast_date_source = 'upload_date';
+    const firstMention = {
+      ...original.moments[0],
+      video_id: 'video-first',
+      broadcast_date: '2024-01-01',
+    };
+    const period = (slug: string, label: string, date: string): ArchivePeriodOption => ({
+      slug,
+      label,
+      kind: 'event',
+      date_from: date,
+      date_to: date,
+      video_count: 1,
+      total_duration_seconds: 0,
+    });
+    vi.spyOn(api, 'getMentionMap').mockResolvedValue({
+      ...map,
+      query: topic,
+      related_topics: ['mark', 'really', '  Tenant unions ', 'Tenant unions', topic, 'Housing'],
+      first_mention: firstMention,
+      top_episodes: [spoken, episode('video-2', '2024-11-10', true), approximate],
+    });
+    vi.spyOn(api, 'getTopicTimeline').mockResolvedValue({
+      topic,
+      granularity: 'month',
+      buckets: [],
+    });
+    vi.spyOn(api, 'getTopicOpinions').mockResolvedValue({ items: [] } as never);
+    const listPeriods = vi.spyOn(api, 'getExplorePeriods').mockResolvedValue({
+      periods: [
+        period('election', 'Election', '2024-11-06'),
+        period('upload-day', 'Upload day event', '2024-11-09'),
+        period('title-match', 'Title match event', '2024-11-10'),
+        period('approximate', 'Approximate broadcast date event', '2024-11-11'),
+        period('new-year', 'New Year', '2024-01-01'),
+      ],
+    });
+
+    renderWithProviders(<TopicPage />);
+    const connections = within(screen.getByRole('region', { name: 'Explore connections' }));
+    const election = await connections.findByRole('link', { name: 'Election' });
+    const newYear = connections.getByRole('link', { name: 'New Year' });
+    expect(election).toHaveAttribute('href', '/explore?kind=event&period=election');
+    expect(listPeriods).toHaveBeenCalledExactlyOnceWith({ kind: 'event', limit: 120 });
+    expect(connections.getByRole('heading', { name: 'Concurrent event coverage' })).toBeVisible();
+    expect(
+      within(election.closest('li')!).getByRole('link', { name: /Topic mention on/ })
+    ).toHaveAttribute('href', '/v/video-1?t=1#moment-1000');
+    expect(
+      within(newYear.closest('li')!).getByRole('link', { name: /Topic mention on/ })
+    ).toHaveAttribute('href', '/v/video-first?t=1#moment-1000');
+    expect(connections.getByRole('link', { name: 'Jane Doe' })).toHaveAttribute(
+      'href',
+      '/topics/Jane%20Doe'
+    );
+    expect(connections.getByRole('link', { name: 'Housing' })).toHaveAttribute(
+      'href',
+      '/topics/Housing'
+    );
+    expect(connections.getByRole('link', { name: 'Tenant unions' })).toHaveAttribute(
+      'href',
+      '/topics/Tenant%20unions'
+    );
+    expect(connections.getByRole('link', { name: 'Compare this topic' })).toHaveAttribute(
+      'href',
+      '/explore?view=compare&q=rent%20%26%20labor'
+    );
+    for (const name of [
+      'mark',
+      'really',
+      topic,
+      'Upload day event',
+      'Title match event',
+      'Approximate broadcast date event',
+    ]) {
+      expect(connections.queryByRole('link', { name })).not.toBeInTheDocument();
+    }
   });
 
   it('persists timeline filters in the URL and distinguishes loading, empty, and failure states', async () => {

@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../services';
 import type { ArchivePeriodOption, ExploreIntelligenceResponse, VideoInfo } from '../types/api';
 import { AsyncError, AsyncStatus } from '../components/async/AsyncFeedback';
 import ArchiveRewind from '../components/archive/ArchiveRewind';
+import ExploreCollections from '../components/archive/ExploreCollections';
+import ExploreCompare from '../components/archive/ExploreCompare';
 import ExploreEvents from '../components/archive/ExploreEvents';
 import ExploreMoments from '../components/archive/ExploreMoments';
 import ExploreTimeline from '../components/archive/ExploreTimeline';
@@ -24,11 +26,16 @@ import {
 import { isPlayable } from '../features/archive/exploreMoments';
 import { formatCoverage, formatDate, videoDate } from '../features/archive/format';
 
+const ExploreTrends = lazy(() => import('../components/archive/ExploreTrends'));
+
 const views = [
   ['discover', 'Discover', '/explore'],
   ['events', 'Events', allEventsHref],
-  ['topics', 'Topics & people', '/explore?view=topics'],
+  ['topics', 'Topics', '/explore?view=topics'],
   ['timeline', 'Timeline', '/explore?kind=month'],
+  ['collections', 'Collections', '/explore?view=collections'],
+  ['trends', 'Trends', '/explore?view=trends'],
+  ['compare', 'Then & now', '/explore?view=compare'],
 ] as const;
 const eventKinds = ['event', 'leadup', 'fallout'];
 
@@ -108,6 +115,7 @@ function Edition({ data, discover, periods, from, to, groupBy }: EditionProps) {
       {data && <ExploreTopics topics={topics} data={data} />}
       {discover && (
         <>
+          <ExploreCollections preview />
           <FeaturedEvents periods={periods} />
           <ArchiveRewind />
         </>
@@ -156,18 +164,22 @@ export default function ExplorePage() {
   const kind = normalizePeriodKind(params.get('kind')) ?? 'latest';
   const requested = params.get('view');
   const events = requested === 'events' || eventKinds.includes(kind);
-  const view = custom
-    ? 'timeline'
-    : events
-      ? 'events'
-      : requested === 'topics'
-        ? 'topics'
-        : kind !== 'latest' || slug || requested === 'timeline'
-          ? 'timeline'
-          : 'discover';
+  const standalone =
+    requested === 'compare' || requested === 'collections' || requested === 'trends';
+  const view = standalone
+    ? requested
+    : custom
+      ? 'timeline'
+      : events
+        ? 'events'
+        : requested === 'topics'
+          ? 'topics'
+          : kind !== 'latest' || slug || requested === 'timeline'
+            ? 'timeline'
+            : 'discover';
 
   const discover = view === 'discover';
-  const showPeriod = discover || view === 'topics' || Boolean(slug);
+  const showPeriod = !standalone && (discover || view === 'topics' || Boolean(slug));
   const intelligence = useQuery({
     queryKey: ['explore', slug ?? 'latest'],
     queryFn: () => api.getExploreIntelligence({ topic_limit: 20, ...(slug && { period: slug }) }),
@@ -214,21 +226,28 @@ export default function ExplorePage() {
           Explore<span className="sr-only"> the recording archive</span>
         </h1>
         <nav
-          className="grid w-full grid-cols-2 gap-1 sm:flex sm:w-auto"
+          className="grid w-full grid-cols-12 gap-1 md:flex md:w-auto md:flex-wrap"
           aria-label="Explore archive"
         >
-          {views.map(([id, label, to]) => (
+          {views.map(([id, label, to], i) => (
             <Link
               key={id}
               to={to}
               aria-current={activeView === id ? 'page' : undefined}
-              className={`inline-flex min-h-11 items-center justify-center px-3 text-sm font-bold ${activeView === id ? 'bg-accent text-accent-contrast' : 'bg-surface-muted text-ink hover:text-accent'}`}
+              className={`inline-flex min-h-11 items-center justify-center text-center text-xs font-bold sm:text-sm md:px-3 ${i < 4 ? 'col-span-3' : 'col-span-4'} ${activeView === id ? 'bg-accent text-accent-contrast' : 'bg-surface-muted text-ink hover:text-accent'}`}
             >
               {label}
             </Link>
           ))}
         </nav>
       </header>
+      {view === 'collections' && <ExploreCollections />}
+      {view === 'compare' && <ExploreCompare />}
+      {view === 'trends' && (
+        <Suspense fallback={<AsyncStatus>Loading trends…</AsyncStatus>}>
+          <ExploreTrends />
+        </Suspense>
+      )}
       {eventPage && (!slug || (selected && !missing)) && (
         <ExploreEvents {...browserProps} selected={selected} />
       )}
@@ -254,7 +273,7 @@ export default function ExplorePage() {
             Discover recent coverage
           </Link>
         </p>
-      ) : custom ? (
+      ) : custom && !standalone ? (
         <Edition
           key={params.toString()}
           discover={false}

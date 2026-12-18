@@ -345,13 +345,55 @@ test("Discover puts playback before the first scroll and keeps all views in reac
       page.getByText("Play from", { exact: false }),
     ).toBeInViewport();
     const nav = page.getByRole("navigation", { name: "Explore archive" });
-    await expect(nav.getByRole("link")).toHaveCount(4);
+    await expect(nav.getByRole("link")).toHaveCount(7);
     for (const link of await nav.getByRole("link").all()) {
       await expect(link).toBeInViewport({ ratio: 1 });
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
     await page.screenshot({ path: `test-results/discover-${width}.png` });
   }
+});
+
+test("Explore links collections, archive trends and comparison at mobile width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  async function fits() {
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(321);
+  }
+  await page.goto("/explore?view=collections");
+  await page.getByRole("link", { name: /Kaya cam/i }).click();
+  await page.getByRole("button", { name: "Add all to playback queue" }).click();
+  await expect(
+    page.getByText("2 moments added to the playback queue."),
+  ).toBeVisible();
+  await fits();
+  await page.getByRole("link", { name: "Trends", exact: true }).click();
+  await page.getByRole("combobox", { name: "Month" }).selectOption("2024-11");
+  await page
+    .getByRole("combobox", { name: "Term", exact: true })
+    .selectOption("Labor");
+  await expect(
+    page.getByRole("heading", { name: "Labor in 2024" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("link", { name: /Play .* of 10 minutes mention Labor/ })
+      .first(),
+  ).toHaveAttribute("href", /t_ms=\d+#moment-/);
+  await fits();
+  await page.getByRole("link", { name: "Then & now →" }).click();
+  await expect(page.getByRole("searchbox", { name: "Subject" })).toHaveValue(
+    "Labor",
+  );
+  await expect(page).toHaveURL(/then_from=2023-11-01.*now_to=2024-11-30/);
+  await fits();
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", { name: "Labor in 2024" }),
+  ).toBeVisible();
 });
 
 test("timeline links preserve the selected archive period", async ({
@@ -953,6 +995,10 @@ test("public route matrix has no serious accessibility or runtime errors", async
     "/",
     "/search?q=labor",
     "/explore",
+    "/explore?view=collections",
+    "/explore?view=collections&collection=kaya-cam",
+    "/explore?view=compare",
+    "/explore?view=trends",
     "/episodes",
     "/streams",
     "/timeline",
