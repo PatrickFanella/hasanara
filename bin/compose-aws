@@ -39,10 +39,13 @@ follow() { "${clean_env[@]}" "${shared[@]}" --file deploy/aws/docker-compose.aws
 worker() { "${clean_env[@]}" "${shared[@]}" --file deploy/aws/docker-compose.worker.yml "$@"; }
 
 require_separate_archives() {
-    local source target
+    local source target endpoint
     source=$(setting SOURCE_WALG_S3_PREFIX); target=$(setting WALG_S3_PREFIX)
     [[ -n $source && -n $target ]] || die 'SOURCE_WALG_S3_PREFIX and WALG_S3_PREFIX must both be set'
     [[ ${source%/} != "${target%/}" ]] || die 'WALG_S3_PREFIX must differ from SOURCE_WALG_S3_PREFIX, or AWS would overwrite the Almaz backups'
+    endpoint=$(setting AWS_ENDPOINT)
+    [[ -n $endpoint && $endpoint != http://minio:* && $endpoint != "$(setting SOURCE_AWS_ENDPOINT)" ]] \
+        || die 'AWS_ENDPOINT must be the new off-site storage, not the Garage server on Almaz'
 }
 # The database files belong to the container's postgres user, so look from inside.
 in_data_dir() {

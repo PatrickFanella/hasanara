@@ -30,6 +30,10 @@ prune = load(ROOT / "deploy" / "aws" / "prune_deleted_media.py").prune
 ENV = {
     **validate.INERT_VALUES,
     "SOURCE_WALG_S3_PREFIX": "s3://inert/almaz",
+    "SOURCE_AWS_ENDPOINT": "http://10.0.0.200:9000",
+    "SOURCE_AWS_REGION": "inert",
+    "SOURCE_AWS_ACCESS_KEY_ID": "inert",
+    "SOURCE_AWS_SECRET_ACCESS_KEY": "inert",
     "HASANARA_DIARIZATION_ENV_FILE": ".env.diarization",
     "TAILSCALE_IP": "100.64.0.1",
     "AWS_DB_IP": "100.64.0.2",
@@ -87,6 +91,13 @@ class ComposeAwsTest(unittest.TestCase):
             result = self.run_wrapper(command)
             self.assertEqual(result.returncode, 64)
             self.assertIn("must differ", result.stderr)
+
+    def test_refuses_to_store_aws_backups_on_almaz(self):
+        for endpoint in ("http://minio:9000", ENV["SOURCE_AWS_ENDPOINT"]):
+            self.write_env({**ENV, "AWS_ENDPOINT": endpoint})
+            result = self.run_wrapper("up")
+            self.assertEqual(result.returncode, 64)
+            self.assertIn("off-site", result.stderr)
 
     def test_promote_needs_explicit_confirmation(self):
         self.assertEqual(self.run_wrapper("promote").returncode, 64)

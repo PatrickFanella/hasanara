@@ -8,7 +8,9 @@ The public site and PostgreSQL move to one EC2 host in `us-east-2`. Almaz keeps 
 visitor -> Cloudflare -> Tunnel -> Caddy -> web / API -> PostgreSQL, Redis   (EC2)
                                                             ^
                              Almaz GPU worker -- Tailscale -+
-PostgreSQL -> WAL-G -> Cloudflare R2 (its own path)
+PostgreSQL -> WAL-G -> Cloudflare R2
+
+Before cutover: Almaz backups in Garage -- Tailscale -> read-only copy of the database (EC2)
 ```
 
 | File | Purpose |
@@ -36,7 +38,7 @@ The host uses that address for outbound connections. Outbound traffic beyond the
 
 These do not block building and testing the AWS copy.
 
-1. **Almaz backups.** On 2026-12-18 a `wal-g wal-push` on Almaz had hung for over four hours and WAL archiving was stalled. The AWS copy reads that archive, so archiving must be current. The AWS overlay puts a five-minute limit on each upload.
+1. **Almaz backups.** Almaz stores its WAL-G backups in Garage on the same host, not off-site. On 2026-12-18 one upload hung for over eight hours and 110 segments queued behind it, while the disk holding Garage's index was overloaded. The queue cleared at 12:28 UTC. The AWS copy reads that archive, so check `pg_stat_archiver` first. To end a hung upload, stop only its own process ID inside `hasanara-db`. Do not use `pkill -f` with `wal-g wal-push`: the main PostgreSQL process has that text in its arguments and shuts down. The AWS overlay puts a five-minute limit on each upload.
 2. **Web releases.** The release pipeline deploys `hasanara-web` to Almaz only. Point it at AWS, or update `web-image.json` and run `bin/compose-aws pull web` and `bin/compose-aws up` there.
 3. **Analytics access.** NUC accepts Rybbit connections only from approved hosts. Allow the AWS host's Tailscale address to reach its port 3015, or page views stop being counted. The site works either way.
 4. **Image registry.** Images come from `git.subcult.tv`, which runs at home. Running containers do not need it, but new deployments on AWS do.
@@ -61,7 +63,7 @@ aws cloudformation describe-stacks --region $region --stack-name hasanara --quer
 
 ## 2. Prepare the host
 
-1. Run `sudo tailscale up` and approve the host. Disable key expiry for it in the Tailscale admin console. In the tailnet policy, allow only Almaz to reach it on TCP 5432, because the worker signs in as the database superuser.
+1. Run `sudo tailscale up --accept-routes` and approve the host. It needs the `10.0.0.0/24` route to reach Garage on Almaz at `10.0.0.200:9000`; check that with `curl -sI http://10.0.0.200:9000`, which should return 403. Disable key expiry for it in the Tailscale admin console. In the tailnet policy, allow only Almaz to reach it on TCP 5432, because the worker signs in as the database superuser.
 2. Clone into the data volume:
 
 ```bash
@@ -72,19 +74,24 @@ git submodule update --init core
 docker login git.subcult.tv
 ```
 
-3. In the Cloudflare dashboard, create a tunnel for this host. Give it a temporary test hostname that points to `http://caddy:80`, and protect that hostname with Cloudflare Access.
+3. In the Cloudflare dashboard, create a tunnel for this host. Give it a temporary test hostname that points to `http://caddy:80`, and protect that hostname with Cloudflare Access. Also create an R2 bucket for the AWS backups and an API token limited to that bucket.
 4. Copy `.env.prod` and `.env.diarization` from Almaz over Tailscale and set both to mode `600`. Then change `.env.prod`:
 
 | Key | Value |
 | --- | --- |
 | `SOURCE_WALG_S3_PREFIX` | Almaz's current `WALG_S3_PREFIX` |
-| `WALG_S3_PREFIX` | A new, empty path, such as the old one with `-aws` added |
+| `SOURCE_AWS_ENDPOINT` | `http://10.0.0.200:9000` |
+| `SOURCE_AWS_REGION`, `SOURCE_AWS_ACCESS_KEY_ID`, `SOURCE_AWS_SECRET_ACCESS_KEY` | Almaz's current values of the same keys without `SOURCE_` |
+| `WALG_S3_PREFIX` | A new, empty path in the R2 bucket |
+| `AWS_ENDPOINT` | `https://<Cloudflare account ID>.r2.cloudflarestorage.com` |
+| `AWS_REGION` | `auto` |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | The R2 token's keys |
 | `TAILSCALE_IP` | Output of `tailscale ip -4` on this host |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Token of the new tunnel |
 | `RYBBIT_ORIGIN` | `http://<NUC Tailscale address>:3015` |
 | `HASANARA_DIARIZATION_ENV_FILE` | Path of the copied file |
 
-`bin/compose-aws` refuses to run if the two backup paths match.
+`bin/compose-aws` refuses to start the database if the two backup paths match or if `AWS_ENDPOINT` still points to Garage.
 
 ## 3. Copy the database
 

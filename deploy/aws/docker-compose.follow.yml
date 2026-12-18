@@ -1,9 +1,13 @@
 # Added by "bin/compose-aws follow" before cutover: the database replays Almaz's
-# WAL archive read-only. Archiving is off so nothing is written to that archive.
+# WAL archive in Garage, read-only. Archiving is off so nothing is written there.
 services:
     db:
         environment:
             WALG_S3_PREFIX: ${SOURCE_WALG_S3_PREFIX:?SOURCE_WALG_S3_PREFIX is required}
+            AWS_ENDPOINT: ${SOURCE_AWS_ENDPOINT:?SOURCE_AWS_ENDPOINT is required}
+            AWS_REGION: ${SOURCE_AWS_REGION:?SOURCE_AWS_REGION is required}
+            AWS_ACCESS_KEY_ID: ${SOURCE_AWS_ACCESS_KEY_ID:?SOURCE_AWS_ACCESS_KEY_ID is required}
+            AWS_SECRET_ACCESS_KEY: ${SOURCE_AWS_SECRET_ACCESS_KEY:?SOURCE_AWS_SECRET_ACCESS_KEY is required}
         command: !override
             - postgres
             - -c
