@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Copy the WAL-G archive from Garage on Almaz to Cloudflare R2.
+# It only adds files; R2's own rules delete old ones. Runbook: docs/offsite-backups.md
+set -Eeuo pipefail
+
+# --size-only avoids one extra request per file. --immutable refuses to replace
+# a backup that differs. The bandwidth limit leaves room for the public site.
+exec docker run --rm --name hasanara-offsite-backup --network dev --memory 512m \
+    --env-file /etc/hasanara-offsite-backup.env \
+    rclone/rclone@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 \
+    copy garage:hasanara-pitr r2:hasanara-pitr-offsite \
+    --size-only --immutable --bwlimit 5M --transfers 4 --checkers 4 \
+    --s3-no-check-bucket --stats 5m --stats-one-line --stats-log-level NOTICE

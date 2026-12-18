@@ -1,0 +1,13 @@
+[Unit]
+Description=Copy HasanAra database backups from Garage to Cloudflare R2
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hasanara-offsite-backup
+ExecStopPost=-/usr/bin/docker rm -f hasanara-offsite-backup
+# The first copy of about 46 GB takes around three hours at 5 MB/s.
+TimeoutStartSec=8h
+UMask=0077
+NoNewPrivileges=true
