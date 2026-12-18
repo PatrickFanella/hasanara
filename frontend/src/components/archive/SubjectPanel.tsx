@@ -116,6 +116,8 @@ export default function SubjectPanel({ name, trend = false }: { name: string; tr
       const result = await http.get('archive/entities/' + encodeURIComponent(name), {
         signal,
         searchParams,
+        // Only the unfiltered first page computes related subjects across the archive.
+        ...(offset === 0 && !role && !month ? { timeout: 30_000 } : {}),
         throwHttpErrors: false,
         retry: 0,
       });

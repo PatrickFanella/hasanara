@@ -35,7 +35,7 @@ it('drills down from monthly coverage to confirmed appearances and timecoded evi
     related: [{ slug: 'history', label: 'History', kind: 'topic', recordings: 2 }],
     roles: { appearance: 1, mention: 3 },
     months: [{ month: '2024-11', recordings: 20, matched: 4 }],
-    total: 4,
+    total: 7,
     items: [
       {
         video_id: 'vid',
@@ -49,6 +49,7 @@ it('drills down from monthly coverage to confirmed appearances and timecoded evi
   });
   open(<SubjectPanel name="Guest" trend />);
   expect(await screen.findByText('20%')).toBeVisible();
+  expect(request.mock.calls[0][1]?.timeout).toBe(30_000);
   expect(screen.getByRole('link', { name: /Interview/ })).toHaveAttribute(
     'href',
     '/v/vid?t=12&t_ms=12500#moment-12500'
@@ -57,12 +58,16 @@ it('drills down from monthly coverage to confirmed appearances and timecoded evi
     'href',
     '/topics/History?entity=history'
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await screen.findByText('7–7 of 7');
+  expect(request.mock.calls.at(-1)?.[1]?.timeout).toBeUndefined();
   fireEvent.click(screen.getByRole('button', { name: /Appearances/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Nov 2024, 4 of 20 broadcasts' }));
   await screen.findByText('4 of 20 broadcasts in 2024-11');
   const params = request.mock.calls.at(-1)?.[1]?.searchParams as URLSearchParams;
   expect(params.get('role')).toBe('appearance');
   expect(params.get('month')).toBe('2024-11');
+  expect(request.mock.calls.at(-1)?.[1]?.timeout).toBeUndefined();
 });
 
 it('distinguishes missing subjects from transport failures', async () => {
