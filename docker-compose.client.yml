@@ -29,6 +29,11 @@ services:
         ports: !override
             - 10.0.0.200:15432:5432
 
+    redis:
+        # Redis holds only rebuildable caches and rate limits. Saving all of it
+        # every minute wrote 48 GB a day to the SSD under /srv/apps.
+        command: redis-server --save 3600 1 --loglevel warning
+
     migrations:
         environment: *client-environment
         volumes: *client-volumes

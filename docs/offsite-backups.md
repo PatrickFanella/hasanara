@@ -9,7 +9,7 @@ WAL-G writes HasanAra's database backups to Garage, which runs on Almaz beside t
 | Credentials | `/etc/hasanara-offsite-backup.env` on Almaz (root only). The R2 key works on this bucket only |
 | Retention | R2 refuses to delete or replace a file for 30 days and deletes it after 45. Garage keeps five weekly base backups |
 | Possible data loss if Almaz is lost | Up to about 70 minutes of changes |
-| Alert | Almaz's Uptime Kuma backup monitor reports a failed copy, or no successful copy for six hours |
+| Alert | Almaz's Uptime Kuma backup monitor reports a failed copy, no successful copy for six hours, or no new backup from PostgreSQL for an hour |
 
 The copy only adds files. Backups in R2 are not encrypted with a key of our own; Cloudflare encrypts them at rest. The bucket does not cover audio files or `.env.prod`, which a full rebuild also needs.
 
@@ -29,6 +29,14 @@ sudo systemctl enable --now hasanara-offsite-backup.timer
 ```bash
 systemctl status hasanara-offsite-backup.service
 sudo journalctl -u hasanara-offsite-backup.service -n 20
+```
+
+If the job reports that database backups have stopped, check free space first: Garage stores its data on `/mnt/impuls`. That disk filled up on 2026-12-18 at 03:50 UTC, and the upload stayed stuck for eight hours after space was freed. To end a stuck upload, stop only its own process ID inside `hasanara-db`, as explained in [AWS split hosting](aws-hosting.md#resolve-before-cutover).
+
+```bash
+df -h /mnt/impuls
+docker exec hasanara-db psql -U postgres -d transcripts -c 'SELECT * FROM pg_stat_archiver'
+docker exec hasanara-db ps -eo pid,etime,args | grep '[w]al-g wal-push pg_wal'
 ```
 
 ## Restore

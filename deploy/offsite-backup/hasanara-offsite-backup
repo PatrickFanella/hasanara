@@ -5,9 +5,18 @@ set -Eeuo pipefail
 
 # --size-only avoids one extra request per file. --immutable refuses to replace
 # a backup that differs. The bandwidth limit leaves room for the public site.
-exec docker run --rm --name hasanara-offsite-backup --network dev --memory 512m \
+docker run --rm --name hasanara-offsite-backup --network dev --memory 512m \
     --env-file /etc/hasanara-offsite-backup.env \
     rclone/rclone@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466 \
     copy garage:hasanara-pitr r2:hasanara-pitr-offsite \
     --size-only --immutable --bwlimit 5M --transfers 4 --checkers 4 \
     --s3-no-check-bucket --stats 5m --stats-one-line --stats-log-level NOTICE
+
+# The copy also succeeds when PostgreSQL has stopped sending backups to Garage,
+# so fail here to raise the alert. PostgreSQL normally sends one every 5 minutes.
+age=$(docker exec hasanara-db psql -U postgres -d transcripts -Atc \
+    "SELECT coalesce(extract(epoch FROM now() - last_archived_time)::int, 999999) FROM pg_stat_archiver")
+if ((age > 3600)); then
+    printf 'database backups have stopped: the last one reached Garage %s minutes ago\n' "$((age / 60))" >&2
+    exit 1
+fi
