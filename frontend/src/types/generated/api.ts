@@ -3007,6 +3007,13 @@ export interface components {
       /** Updated At */
       updated_at?: string | null;
     };
+    /** AliasSuggestion */
+    AliasSuggestion: {
+      /** Canonical */
+      canonical: string;
+      /** Label */
+      label: string;
+    };
     /** AliasUpdate */
     AliasUpdate: {
       /** Alias */
@@ -5210,6 +5217,13 @@ export interface components {
       /** Items */
       items: components['schemas']['Entity'][];
     };
+    /** EntitySuggestion */
+    EntitySuggestion: {
+      /** Kind */
+      kind: string;
+      /** Label */
+      label: string;
+    };
     /** EntityUpdate */
     EntityUpdate: {
       /**
@@ -5331,6 +5345,62 @@ export interface components {
        * @description Unique identifier for the video
        */
       video_id: string;
+    };
+    /** FreeInferenceFailure */
+    FreeInferenceFailure: {
+      /** Reason */
+      reason: string;
+      /** Route */
+      route: string;
+      /**
+       * Video Id
+       * Format: uuid
+       */
+      video_id: string;
+    };
+    /** FreeInferenceHealth */
+    FreeInferenceHealth: {
+      /** Active Route */
+      active_route: string | null;
+      /** Enabled */
+      enabled: boolean;
+      /** Estimated Savings Usd */
+      estimated_savings_usd: number | null;
+      /** Failures */
+      failures: components['schemas']['FreeInferenceFailure'][];
+      /** Providers */
+      providers: components['schemas']['FreeInferenceProvider'][];
+      /** Reviews */
+      reviews: components['schemas']['RecordingReview'][];
+    };
+    /** FreeInferenceProvider */
+    FreeInferenceProvider: {
+      /** Available At */
+      available_at: string | null;
+      /** Avg Seconds */
+      avg_seconds: number | null;
+      /** Completed */
+      completed: number;
+      /** Failed */
+      failed: number;
+      /** Limit */
+      limit: number;
+      /** Model */
+      model: string;
+      /** Provider */
+      provider: string;
+      /** Reason */
+      reason: string | null;
+      /** Recordings */
+      recordings: number;
+      /** Route */
+      route: string;
+      /** Status */
+      status: string;
+      /** Unit */
+      unit: string;
+      /** Used */
+      used: number;
     };
     /** GroupedSearchResponse */
     GroupedSearchResponse: {
@@ -5515,6 +5585,7 @@ export interface components {
       chaptered: number;
       /** Daily Limit */
       daily_limit: number;
+      free_inference?: components['schemas']['FreeInferenceHealth'] | null;
       /** Jobs */
       jobs: {
         [key: string]: number;
@@ -6273,6 +6344,24 @@ export interface components {
       snippet: string | null;
       /** Start Ms */
       start_ms: number | null;
+      /** Title */
+      title: string;
+      /**
+       * Video Id
+       * Format: uuid
+       */
+      video_id: string;
+    };
+    /** RecordingReview */
+    RecordingReview: {
+      /** Aliases */
+      aliases: components['schemas']['AliasSuggestion'][];
+      /** Entities */
+      entities: components['schemas']['EntitySuggestion'][];
+      /** Flagged Chapters */
+      flagged_chapters: number[];
+      /** Route */
+      route: string;
       /** Title */
       title: string;
       /**

@@ -3,38 +3,7 @@ import { Link } from 'react-router-dom';
 import { http } from '../../services/api';
 import type { components } from '../../types/generated/api';
 
-type FreeProvider = {
-  route: string;
-  provider: string;
-  model: string;
-  status: string;
-  reason: string | null;
-  available_at: string | null;
-  unit: string;
-  limit: number;
-  used: number;
-  recordings?: number;
-  completed: number;
-  failed: number;
-  avg_seconds: number | null;
-};
-
-type FreeInference = {
-  enabled: boolean;
-  active_route: string | null;
-  providers: FreeProvider[];
-  estimated_savings_usd: number | null;
-  reviews?: Array<{
-    video_id: string;
-    title: string;
-    route: string;
-    entities: Array<{ label: string; kind: string }>;
-    aliases: Array<{ label: string; canonical: string }>;
-    flagged_chapters: number[];
-  }>;
-  failures: Array<{ video_id: string; reason: string; route: string }>;
-};
-
+type FreeProvider = components['schemas']['FreeInferenceProvider'];
 type Report = Omit<components['schemas']['Health'], 'usage'> & {
   usage: {
     attempts_24h: number;
@@ -43,7 +12,6 @@ type Report = Omit<components['schemas']['Health'], 'usage'> & {
     recent_finished: number;
     recent_failures: number;
   };
-  free_inference?: FreeInference;
 };
 
 function displayReason(reason: string) {
