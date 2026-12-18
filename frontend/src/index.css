@@ -452,6 +452,11 @@ h3 {
     box-shadow: var(--shadow-panel);
   }
 
+  article.search-result-card {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 360px;
+  }
+
   .search-result-head {
     @apply grid gap-4 border-b border-border p-4 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:p-5;
   }

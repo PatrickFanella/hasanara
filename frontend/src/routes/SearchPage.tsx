@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -10,97 +10,25 @@ import {
   track,
   useAuth,
 } from '../services';
-import type { ArchiveSearchFilters, MentionExportItem, SearchHit, VideoInfo } from '../types/api';
+import type { ArchiveSearchFilters, MentionExportItem, SearchHit } from '../types/api';
+import { buildTimestampLink, formatCount } from '../features/archive/format';
 import {
-  buildTimestampLink,
-  formatDate,
-  videoDate,
-  formatDuration,
-  formatCount,
-  formatNumber,
-} from '../features/archive/format';
-import { buildCurrentFilters, readFilters, serializeFilters } from '../features/search/filters';
+  buildCurrentFilters,
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZES,
+  readFilters,
+  serializeFilters,
+} from '../features/search/filters';
 import { useArchiveSearch } from '../features/search/useArchiveSearch';
-import {
-  buildPlayMatchesLink,
-  buildQuoteText,
-  plainTextFromSnippet,
-} from '../features/search/moments';
+import { buildQuoteText, plainTextFromSnippet } from '../features/search/moments';
 import { useQuery } from '@tanstack/react-query';
-import { SearchFiltersPanel, SearchMomentsList } from '../components/archive';
+import ResultList from '../components/archive/ResultList';
+import { SearchFiltersPanel } from '../components/archive';
 import SearchInsights from '../components/archive/SearchInsights';
 
 async function copyText(text: string) {
   if (!navigator.clipboard) throw new Error('Clipboard unavailable');
   await navigator.clipboard.writeText(text);
-}
-
-function ResultHeader({
-  video,
-  title,
-  count,
-  query,
-  firstMoment,
-}: {
-  video?: VideoInfo;
-  title: string;
-  count: number;
-  query: string;
-  firstMoment?: SearchHit;
-}) {
-  return (
-    <header className="search-result-head">
-      <Link
-        to={video ? `/v/${video.id}` : '#'}
-        aria-label={`Open ${title}`}
-        className="relative hidden aspect-video overflow-hidden rounded-lg border border-border bg-canvas sm:block lg:aspect-[4/3]"
-      >
-        {video?.youtube_id ? (
-          <img
-            src={`https://i.ytimg.com/vi/${video.youtube_id}/mqdefault.jpg`}
-            alt=""
-            className="h-full w-full object-cover opacity-80 transition-opacity hover:opacity-100"
-            loading="lazy"
-            width="320"
-            height="180"
-          />
-        ) : null}
-      </Link>
-      <div className="min-w-0 space-y-2">
-        <Link
-          to={video ? `/v/${video.id}` : '#'}
-          className="block text-xl font-semibold leading-6 tracking-[-0.035em] text-ink transition-colors hover:text-accent sm:text-2xl"
-        >
-          {title}
-        </Link>
-        <div className="flex flex-wrap gap-2">
-          {video?.channel_name && <span className="source-pill">{video.channel_name}</span>}
-          {videoDate(video) && (
-            <span className="timestamp-pill">{formatDate(videoDate(video))}</span>
-          )}
-          {video?.duration_seconds ? (
-            <span className="source-pill">{formatDuration(video.duration_seconds)}</span>
-          ) : null}
-        </div>
-      </div>
-      <div className="flex items-start justify-between gap-3 lg:block lg:text-right">
-        <div>
-          <div className="font-mono text-3xl font-semibold tracking-[-0.05em] text-ink">
-            {formatNumber(count)}
-          </div>
-          <div className="meta-label mt-1">{count === 1 ? 'match' : 'matches'}</div>
-        </div>
-        {video && query && firstMoment && (
-          <Link
-            to={buildPlayMatchesLink(video.id, firstMoment, query)}
-            className="action-link mt-0 inline-block text-xs lg:mt-4"
-          >
-            Play all matches
-          </Link>
-        )}
-      </div>
-    </header>
-  );
 }
 
 export default function SearchPage() {
@@ -164,18 +92,17 @@ export default function SearchPage() {
 
   function submitFilters(event: FormEvent) {
     event.preventDefault();
-    setParams(
-      serializeFilters({
-        q,
-        match_mode: matchMode,
-        date_from: dateFrom || undefined,
-        date_to: dateTo || undefined,
-        sort_by: sortBy,
-        video_id: filters.video_id,
-        limit: filters.limit,
-        offset: filters.offset,
-      })
-    );
+    if (!canSubmitSearch) return;
+    const submitted = {
+      q,
+      match_mode: matchMode,
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
+      sort_by: sortBy,
+      video_id: filters.video_id,
+      limit: filters.limit,
+    };
+    setParams(serializeFilters(submitted));
   }
 
   function resetFilters() {
@@ -190,37 +117,41 @@ export default function SearchPage() {
   const groupedGroups = grouped?.groups ?? [];
   const totalMoments = grouped?.total_moments ?? 0;
   const totalVideos = grouped?.total_videos ?? 0;
+  const pageSize = filters.limit ?? DEFAULT_PAGE_SIZE;
 
-  async function saveMoment(videoId: string, moment: SearchHit) {
-    const key = `${videoId}:${moment.start_ms}:${moment.end_ms}`;
-    const text = plainTextFromSnippet(moment.snippet, moment.highlights);
-    try {
-      if (user)
-        await apiAddFavorite({
-          video_id: videoId,
-          start_ms: moment.start_ms,
-          end_ms: moment.end_ms,
-          text,
-        });
-      else
-        favorites.toggle({
-          videoId,
-          segIndex: moment.id,
-          startMs: moment.start_ms,
-          endMs: moment.end_ms,
-          text,
-          source: moment.source,
-        });
-      setSavedKeys((current) => new Set([...current, key]));
-      setOperationFeedback('Moment saved.');
-      track({ type: 'favorite_add', payload: { videoId, start_ms: moment.start_ms } });
-    } catch (err) {
-      console.error('Failed to save moment', err);
-      setActionError('Could not save this moment. Sign in again or try later.');
-    }
-  }
+  const saveMoment = useCallback(
+    async (videoId: string, moment: SearchHit) => {
+      const key = `${videoId}:${moment.start_ms}:${moment.end_ms}`;
+      const text = plainTextFromSnippet(moment.snippet, moment.highlights);
+      try {
+        if (user)
+          await apiAddFavorite({
+            video_id: videoId,
+            start_ms: moment.start_ms,
+            end_ms: moment.end_ms,
+            text,
+          });
+        else
+          favorites.toggle({
+            videoId,
+            segIndex: moment.id,
+            startMs: moment.start_ms,
+            endMs: moment.end_ms,
+            text,
+            source: moment.source,
+          });
+        setSavedKeys((current) => new Set([...current, key]));
+        setOperationFeedback('Moment saved.');
+        track({ type: 'favorite_add', payload: { videoId, start_ms: moment.start_ms } });
+      } catch (err) {
+        console.error('Failed to save moment', err);
+        setActionError('Could not save this moment. Sign in again or try later.');
+      }
+    },
+    [user]
+  );
 
-  async function copyMomentTimestamp(videoId: string, moment: SearchHit) {
+  const copyMomentTimestamp = useCallback(async (videoId: string, moment: SearchHit) => {
     try {
       await copyText(
         `${window.location.origin}${buildTimestampLink(videoId, moment.start_ms, moment.source)}`
@@ -229,16 +160,16 @@ export default function SearchPage() {
     } catch {
       setActionError('The timestamp link could not be copied.');
     }
-  }
+  }, []);
 
-  async function copyMomentQuote(videoId: string, moment: SearchHit, title: string) {
+  const copyMomentQuote = useCallback(async (videoId: string, moment: SearchHit, title: string) => {
     try {
       await copyText(buildQuoteText(videoId, moment, title));
       setOperationFeedback('Quote copied.');
     } catch {
       setActionError('The quote could not be copied.');
     }
-  }
+  }, []);
 
   const relatedTerms = useMemo(() => {
     const needle = filters.q.trim().toLowerCase();
@@ -347,9 +278,28 @@ export default function SearchPage() {
                       ? 'Search results unavailable'
                       : `Showing ${formatCount(totalMoments, 'moment')} in ${formatCount(totalVideos, 'VOD')}`}
                 </span>
-                {!loading && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-                )}
+                <label className="flex items-center gap-2">
+                  Per page
+                  <select
+                    className="form-control min-h-[40px] w-auto"
+                    value={pageSize}
+                    onChange={(event) =>
+                      setParams(
+                        serializeFilters({
+                          ...filters,
+                          limit: Number(event.target.value),
+                          offset: undefined,
+                        })
+                      )
+                    }
+                  >
+                    {PAGE_SIZES.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
             </section>
 
@@ -369,37 +319,17 @@ export default function SearchPage() {
               </div>
             )}
 
-            {!loading &&
-              groupedGroups.map((group) => {
-                const title = group.video.title || `VOD ${group.video.id.slice(0, 8)}…`;
-                return (
-                  <article key={group.video.id} className="search-result-card">
-                    <ResultHeader
-                      video={group.video}
-                      title={title}
-                      count={group.moments.length}
-                      query={filters.q}
-                      firstMoment={group.moments[0] as SearchHit | undefined}
-                    />
-                    <SearchMomentsList
-                      videoId={group.video.id}
-                      moments={group.moments as SearchHit[]}
-                      fallbackTitle={title}
-                      query={filters.q}
-                      savedKeys={savedKeys}
-                      onSaveMoment={saveMoment}
-                      onCopyTimestamp={copyMomentTimestamp}
-                      onCopyQuote={copyMomentQuote}
-                      onTrackResultClick={(videoId, moment) =>
-                        track({
-                          type: 'result_click',
-                          payload: { videoId, start_ms: moment.start_ms, id: moment.id },
-                        })
-                      }
-                    />
-                  </article>
-                );
-              })}
+            {!loading && groupedGroups.length > 0 && (
+              <ResultList
+                key={searchKey}
+                groups={groupedGroups}
+                query={filters.q}
+                savedKeys={savedKeys}
+                onSaveMoment={saveMoment}
+                onCopyTimestamp={copyMomentTimestamp}
+                onCopyQuote={copyMomentQuote}
+              />
+            )}
 
             {!loading && !queryError && groupedGroups.length === 0 && (
               <div className="archive-section py-14 text-center">
@@ -418,7 +348,7 @@ export default function SearchPage() {
                   disabled={loadingMore}
                   onClick={() => loadMore()}
                 >
-                  {loadingMore ? 'Loading more…' : 'Load 20 more'}
+                  {loadingMore ? 'Loading more…' : `Load ${pageSize} more`}
                 </button>
               </div>
             )}

@@ -126,7 +126,7 @@ describe('SearchPage', () => {
           sort_by: 'date_desc',
           video_id: 'video-1',
           match_mode: 'topic',
-          limit: 20,
+          limit: 25,
           offset: 0,
         }),
         expect.any(AbortSignal)
@@ -178,7 +178,7 @@ describe('SearchPage', () => {
         expect.objectContaining({
           video_id: undefined,
           match_mode: 'topic',
-          limit: 20,
+          limit: 50,
           offset: 0,
         }),
         expect.any(AbortSignal)
@@ -373,6 +373,73 @@ describe('SearchPage', () => {
     expect(screen.getByText(/need at least one matching moment/)).toBeInTheDocument();
   });
 
+  it('requests the selected page size from the start of the submitted search', async () => {
+    currentSearchParams = new URLSearchParams({ q: 'rent', sort_by: 'date_desc', offset: '50' });
+    vi.spyOn(api, 'getSearchSuggestions').mockResolvedValue({ suggestions: [] });
+    vi.spyOn(api, 'searchGrouped').mockResolvedValue(groupedResult as never);
+    renderWithProviders(<SearchPage />);
+    await screen.findByText('Showing 1 moment in 1 VOD');
+    await userEvent.selectOptions(screen.getByLabelText('Per page'), '100');
+    expect(searchParamsMock.mock.calls[0][0].toString()).toBe('q=rent&sort_by=date_desc&limit=100');
+  });
+
+  it('filters and orders loaded matches without another request or a change to the search', async () => {
+    currentSearchParams = new URLSearchParams({ q: 'rent' });
+    vi.spyOn(api, 'getSearchSuggestions').mockResolvedValue({ suggestions: [] });
+    const search = vi.spyOn(api, 'searchGrouped').mockResolvedValue({
+      total_moments: 3,
+      total_videos: 2,
+      groups: [
+        ...groupedResult.groups,
+        {
+          video: { id: 'second', title: 'City council' },
+          moments: [
+            {
+              id: 2,
+              video_id: 'second',
+              start_ms: 0,
+              end_ms: 100,
+              snippet: 'rent cap',
+              source: 'youtube',
+            },
+            {
+              id: 3,
+              video_id: 'second',
+              start_ms: 20000,
+              end_ms: 20100,
+              snippet: 'rent freeze',
+              source: 'whisper',
+            },
+          ],
+        },
+      ],
+    } as never);
+    renderWithProviders(<SearchPage />);
+    const firstTitle = () =>
+      screen.getAllByRole('article')[0].querySelector('header a.block')?.textContent;
+    const filter = await screen.findByLabelText('Filter loaded results');
+    expect(firstTitle()).toBe('VOD one');
+    const order = screen.getByLabelText('Order loaded results');
+    await userEvent.selectOptions(order, 'matches');
+    expect(firstTitle()).toBe('City council');
+    await userEvent.selectOptions(order, 'title');
+    expect(firstTitle()).toBe('City council');
+    await userEvent.type(filter, 'COUNCIL');
+    expect(screen.getByRole('status')).toHaveTextContent('2 moments in 1 VOD');
+    await userEvent.selectOptions(screen.getByLabelText('Result source'), 'youtube');
+    expect(screen.getByRole('status')).toHaveTextContent('1 moment in 1 VOD');
+    expect(screen.queryByText('rent freeze')).not.toBeInTheDocument();
+    await userEvent.clear(filter);
+    await userEvent.type(filter, 'freeze');
+    expect(screen.getByRole('status')).toHaveTextContent('No loaded moments');
+    await userEvent.selectOptions(screen.getByLabelText('Result source'), '');
+    expect(screen.getByText('rent freeze')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(firstTitle()).toBe('VOD one');
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(searchParamsMock).not.toHaveBeenCalled();
+  });
+
   it('loads the next raw-moment page without replacing visible VOD groups', async () => {
     currentSearchParams = new URLSearchParams({ q: 'rent' });
     vi.spyOn(api, 'getSearchSuggestions').mockResolvedValue({ suggestions: [] });
@@ -381,11 +448,11 @@ describe('SearchPage', () => {
       .mockResolvedValueOnce({
         ...groupedResult,
         page_info: {
-          limit: 20,
+          limit: 50,
           offset: 0,
           has_next_page: true,
           has_previous_page: false,
-          next_offset: 20,
+          next_offset: 50,
         },
       } as never)
       .mockResolvedValueOnce({
@@ -398,16 +465,16 @@ describe('SearchPage', () => {
             ],
           },
         ],
-        page_info: { limit: 20, offset: 20, has_next_page: false, has_previous_page: true },
+        page_info: { limit: 50, offset: 50, has_next_page: false, has_previous_page: true },
       } as never);
 
     renderWithProviders(<SearchPage />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Load 20 more' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Load 50 more' }));
 
     await waitFor(() =>
       expect(searchGrouped).toHaveBeenLastCalledWith(
         'rent',
-        expect.objectContaining({ limit: 20, offset: 20 }),
+        expect.objectContaining({ limit: 50, offset: 50 }),
         expect.any(AbortSignal)
       )
     );

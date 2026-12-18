@@ -1,14 +1,12 @@
 import { useEffect, useMemo } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api, track } from '../../services';
 import type {
   ArchiveSearchFilters,
   EpisodeSearchGroup,
   GroupedSearchResponse,
 } from '../../types/api';
-import type { SearchFilters } from './filters';
-
-const SEARCH_PAGE_SIZE = 20;
+import { DEFAULT_PAGE_SIZE, type SearchFilters } from './filters';
 
 function mergeGroups(pages: GroupedSearchResponse[]): GroupedSearchResponse | null {
   if (!pages.length) return null;
@@ -29,32 +27,35 @@ function mergeGroups(pages: GroupedSearchResponse[]): GroupedSearchResponse | nu
   };
 }
 
-export function useArchiveSearch(filters: SearchFilters) {
-  const shouldFetch = Boolean(filters.q.trim());
-  const activeFilters: ArchiveSearchFilters = useMemo(
-    () => ({
-      match_mode: filters.match_mode ?? 'topic',
-      date_from: filters.date_from,
-      date_to: filters.date_to,
-      sort_by: filters.sort_by,
-      video_id: filters.video_id,
-      limit: SEARCH_PAGE_SIZE,
-    }),
-    [filters]
-  );
-  const suggestions = useQuery({
-    queryKey: ['search-suggestions', 'a', 10],
-    queryFn: ({ signal }) => api.getSearchSuggestions('a', 10, signal),
-  });
-  const search = useInfiniteQuery({
-    queryKey: ['search', filters.q.trim(), activeFilters],
-    enabled: shouldFetch,
+export function searchOptions(filters: SearchFilters) {
+  const activeFilters: ArchiveSearchFilters = {
+    match_mode: filters.match_mode ?? 'topic',
+    date_from: filters.date_from,
+    date_to: filters.date_to,
+    sort_by: filters.sort_by ?? 'relevance',
+    video_id: filters.video_id,
+    limit: filters.limit ?? DEFAULT_PAGE_SIZE,
+  };
+  return infiniteQueryOptions({
+    queryKey: ['search', filters.q.trim(), activeFilters] as const,
+    enabled: Boolean(filters.q.trim()),
     retry: false,
     initialPageParam: 0,
     queryFn: ({ signal, pageParam }) =>
       api.searchGrouped(filters.q.trim(), { ...activeFilters, offset: pageParam }, signal),
     getNextPageParam: (lastPage) =>
       lastPage.page_info?.has_next_page ? (lastPage.page_info.next_offset ?? undefined) : undefined,
+  });
+}
+
+export function useArchiveSearch(filters: SearchFilters) {
+  const shouldFetch = Boolean(filters.q.trim());
+  const options = useMemo(() => searchOptions(filters), [filters]);
+  const activeFilters = options.queryKey[2];
+  const search = useInfiniteQuery(options);
+  const suggestions = useQuery({
+    queryKey: ['search-suggestions', 'a', 10],
+    queryFn: ({ signal }) => api.getSearchSuggestions('a', 10, signal),
   });
 
   useEffect(() => {

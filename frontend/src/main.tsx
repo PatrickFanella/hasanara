@@ -9,6 +9,8 @@ import { AuthProvider, queryClient, ThemeProvider } from './services';
 import { NotFoundPage, PageSuspense as Page, RouteErrorPage } from './routes/RouteStates';
 import RootErrorBoundary from './components/RootErrorBoundary';
 import { registerWebVitals } from './services/webVitals';
+import { readFilters } from './features/search/filters';
+import { searchOptions } from './features/search/useArchiveSearch';
 
 registerWebVitals();
 
@@ -64,6 +66,13 @@ const router = createBrowserRouter([
       },
       {
         path: 'search',
+        loader: ({ request }) => {
+          // Fetch alongside the lazy route. The page observes the same query
+          // and owns its loading, cancellation and error states.
+          const filters = readFilters(new URL(request.url).searchParams);
+          if (filters.q.trim()) void queryClient.prefetchInfiniteQuery(searchOptions(filters));
+          return null;
+        },
         element: (
           <Page>
             <SearchPage />

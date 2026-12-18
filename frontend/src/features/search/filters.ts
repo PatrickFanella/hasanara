@@ -1,6 +1,8 @@
 import type { ArchiveSearchFilters } from '../../types/api';
 
 export type SearchFilters = ArchiveSearchFilters & { q: string };
+export const PAGE_SIZES = [25, 50, 100, 200];
+export const DEFAULT_PAGE_SIZE = 50;
 const SORT_VALUES = new Set<NonNullable<ArchiveSearchFilters['sort_by']>>([
   'relevance',
   'date_asc',
@@ -27,6 +29,7 @@ function readSort(value: string | null): ArchiveSearchFilters['sort_by'] {
 }
 
 export function readFilters(params: URLSearchParams): SearchFilters {
+  const limit = Number(params.get('limit'));
   return {
     q: params.get('q') ?? '',
     match_mode: readMatchMode(params.get('match_mode')),
@@ -34,7 +37,7 @@ export function readFilters(params: URLSearchParams): SearchFilters {
     date_to: params.get('date_to') ?? undefined,
     sort_by: readSort(params.get('sort_by')),
     video_id: params.get('video_id') ?? undefined,
-    limit: params.get('limit') ? Number(params.get('limit')) : undefined,
+    limit: PAGE_SIZES.includes(limit) ? limit : undefined,
     offset: params.get('offset') ? Number(params.get('offset')) : undefined,
   };
 }

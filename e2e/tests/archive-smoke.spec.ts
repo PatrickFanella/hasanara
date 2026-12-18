@@ -1123,6 +1123,45 @@ test("passage ranges retain context, validate edits and produce public sharing l
   );
 });
 
+test("a larger search page can be narrowed and reordered without new requests", async ({ page }) => {
+  const requests: string[] = [];
+  await page.route("**/api/search/grouped?**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    requests.push(`${params.get("limit")}:${params.get("offset")}`);
+    const groups = Array.from({ length: Number(params.get("limit")) }, (_, i) => ({
+      video: { ...seededVideo, id: `video-${i}`, title: `Broadcast ${200 - i}` },
+      moments: [{
+        id: i + 1,
+        video_id: `video-${i}`,
+        start_ms: 12000,
+        end_ms: 18000,
+        snippet: i % 2 ? "labor rights" : "labor policy",
+        source: i % 2 ? "whisper" : "youtube",
+      }],
+    }));
+    await route.fulfill({ json: { total_moments: groups.length, total_videos: groups.length, groups } });
+  });
+  await page.goto("/search");
+  await page.getByRole("searchbox", { name: "Search query" }).fill("labor");
+  expect(requests).toEqual([]);
+  await page.getByRole("button", { name: "Search archive" }).click();
+  const cards = page.locator("article.search-result-card");
+  await expect(cards).toHaveCount(50);
+  expect(requests).toEqual(["50:0"]);
+  await page.getByLabel("Per page").selectOption("100");
+  await expect(page).toHaveURL(/limit=100/);
+  await expect(cards).toHaveCount(100);
+  await page.getByLabel("Filter loaded results").fill("policy");
+  await expect(cards).toHaveCount(50);
+  await page.getByLabel("Order loaded results").selectOption("title");
+  await expect(cards.first()).toContainText("Broadcast 102");
+  await page.getByLabel("Result source").selectOption("whisper");
+  await expect(cards).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(cards).toHaveCount(100);
+  expect(requests).toEqual(["50:0", "100:0"]);
+});
+
 test("changing sort reruns the submitted search and restores it through history", async ({
   page,
 }) => {

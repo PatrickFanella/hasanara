@@ -7,7 +7,11 @@ export function clusterNearbyMoments<T extends SearchHit>(moments: T[]): T[][] {
   return moments.reduce<T[][]>((clusters, moment) => {
     const current = clusters.at(-1);
     const previous = current?.at(-1);
-    if (current && previous && moment.start_ms - previous.start_ms <= NEARBY_MATCH_WINDOW_MS) {
+    if (
+      current &&
+      previous &&
+      Math.abs(moment.start_ms - previous.start_ms) <= NEARBY_MATCH_WINDOW_MS
+    ) {
       current.push(moment);
     } else {
       clusters.push([moment]);
