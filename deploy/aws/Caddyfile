@@ -13,7 +13,11 @@
 	route {
 		import /etc/caddy/crawl-controls.caddy
 		handle_path /api/* {
-			reverse_proxy hasanara-api:8000
+			reverse_proxy hasanara-api:8000 {
+				# Without this the API sees the tunnel's address and makes all
+				# visitors share one rate limit.
+				header_up X-Forwarded-For {client_ip}
+			}
 		}
 		handle {
 			# Pages go through the analytics proxy, or straight to the web container if it is down.
