@@ -4,12 +4,11 @@ name: Deployment validation
 # (.github/workflows/mirror-ci.yml); its result is reported back to Gitea as
 # "GitHub CI / Mirror CI gate". This workflow verifies, publishes and deploys main.
 on:
+  # Even a docs merge can supersede an in-flight deployment. The planner
+  # skips web work when the published frontend is already current.
   push:
     branches:
       - main
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
   workflow_dispatch:
 
 permissions:

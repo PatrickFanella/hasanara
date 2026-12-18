@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for CI selection and the required validation result."""
 import contextlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -10,7 +11,7 @@ import textwrap
 import unittest
 from unittest.mock import patch
 
-from ci_plan import changed_paths, plan
+from ci_plan import changed_paths, event_plan, live_revision, plan
 from ci_gate import failures
 
 
@@ -150,13 +151,41 @@ class EventDiffTests(unittest.TestCase):
             base = commit()
             Path("frontend").mkdir()
             Path("frontend/app.ts").write_text("export const value = 1;\n")
-            commit()
+            web = commit()
             Path("README.md").write_text("later docs change\n")
             head = commit()
             with patch.dict(os.environ, {"CI_BEFORE": base, "CI_SHA": head}):
                 paths = changed_paths("push")
             self.assertEqual(set(paths), {"README.md", "frontend/app.ts"})
             self.assertTrue(plan(paths, "push", "refs/heads/main")["publish"])
+
+            # Two separate pushes. The second invalidates the first deployment
+            # even though only the first changed the web app.
+            with patch.dict(os.environ, {"CI_BEFORE": web, "CI_SHA": head}):
+                with patch("ci_plan.live_revision", return_value=base):
+                    self.assertEqual(event_plan("push", "refs/heads/main"),
+                                     {"frontend": True, "image": False, "publish": True})
+                with patch("ci_plan.live_revision", return_value=web):
+                    self.assertFalse(event_plan("push", "refs/heads/main")["publish"])
+
+    def test_only_main_pushes_that_would_skip_release_read_production(self):
+        with patch("ci_plan.live_revision") as live, patch("ci_plan.changed_paths") as paths:
+            paths.return_value = ["docker-compose.client.yml"]
+            event_plan("pull_request", "refs/heads/main")
+            event_plan("push", "refs/heads/feature")
+            event_plan("workflow_dispatch", "refs/heads/main")
+            paths.return_value = ["frontend/src/main.tsx"]
+            event_plan("push", "refs/heads/main")
+            live.assert_not_called()
+
+    def test_reject_untrusted_revision_before_git(self):
+        with patch("subprocess.check_output", return_value=json.dumps({"source_commit": "--help"})):
+            with self.assertRaises(ValueError):
+                live_revision()
+
+    def test_docs_push_can_supersede_a_pending_release(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".gitea/workflows/validate.yaml").read_text()
+        self.assertNotIn("paths-ignore:", workflow.split("permissions:")[0])
 
 
 if __name__ == "__main__":
