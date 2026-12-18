@@ -14,6 +14,12 @@ The SHA-256 of the [release evidence ZIP](https://git.subcult.tv/subculture-coll
 
 Keep the paid queue paused and leave free routes unset during rollout. The new panel stays hidden until the API has configured routes. Before enabling a provider, follow the [free inference guide](../core/docs/deployment/free-inference.md) and [compare candidate output with prior DeepSeek results](../core/docs/product/topic-enrichment-benchmark.md#free-provider-canary). A dry run checks capacity only. Live evaluation sends transcript windows to the configured provider and consumes quota.
 
+## Request limit update
+
+[Rekolekt #41](https://github.com/subculture-collective/rekolekt/pull/41) limits how many requests the API handles at once, after a burst locked it up on 2026-12-18. [Release run 24856](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24856) built the API from `595b1ac853fab8b4a1b43c5ceb30826e03531e4e`. The [release evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24856/artifacts/selective-backend-release-api) has SHA-256 `64e7538c9cea3ccb39a3f4d4b4a0d076a875a327fa64e0b57c5acfbfd7bb1764`. Only the API image changes and there are no migrations, so run only steps 1 and 3 below.
+
+This core revision also gives each database backup upload a five-minute limit ([Rekolekt #39](https://github.com/subculture-collective/rekolekt/pull/39)). That setting takes effect when the database container is recreated. `deploy-api` does not touch the database; plan that restart separately.
+
 ## Activation on Almaz
 
 1. Record the previous deployment revision, service images and queue pause state. Update the clean deployment checkout and its core submodule together. Set only `HASANARA_API_IMAGE` to the new digest from [the manifest](../release-images.json) and run `bin/compose-prod preflight`.
