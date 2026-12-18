@@ -189,6 +189,161 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/archive/entities': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Entities */
+    get: operations['list_entities_admin_archive_entities_get'];
+    put?: never;
+    /** Create Entity */
+    post: operations['create_entity_admin_archive_entities_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/archive/entities/{label_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Entity */
+    get: operations['get_entity_admin_archive_entities__label_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update Entity */
+    patch: operations['update_entity_admin_archive_entities__label_id__patch'];
+    trace?: never;
+  };
+  '/admin/archive/entities/{label_id}/aliases': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Update Alias */
+    put: operations['update_alias_admin_archive_entities__label_id__aliases_put'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/archive/entities/{label_id}/assignments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Manual Evidence */
+    post: operations['add_manual_evidence_admin_archive_entities__label_id__assignments_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/archive/entities/{label_id}/assignments/{assignment_id}/moderate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Moderate Assignment */
+    post: operations['moderate_assignment_admin_archive_entities__label_id__assignments__assignment_id__moderate_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/archive/entities/{label_id}/assignments/{assignment_id}/promote': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Promote Assignment */
+    post: operations['promote_assignment_admin_archive_entities__label_id__assignments__assignment_id__promote_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/archive/entities/{label_id}/merge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Merge Entity */
+    post: operations['merge_entity_admin_archive_entities__label_id__merge_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/archive/entities/{label_id}/undo': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Undo Entity Change */
+    post: operations['undo_entity_change_admin_archive_entities__label_id__undo_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/archive/intelligence': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Intelligence Health */
+    get: operations['intelligence_health_admin_archive_intelligence_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/archive/label-assignments/{assignment_id}/review': {
     parameters: {
       query?: never;
@@ -1094,6 +1249,23 @@ export interface paths {
      * @description Published archive intelligence ordered without visitor behavior or personalization.
      */
     get: operations['archive_discovery_archive_discovery_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/archive/entities/{key}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Subject Page */
+    get: operations['subject_page_archive_entities__key__get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -2835,6 +3007,24 @@ export interface components {
       /** Updated At */
       updated_at?: string | null;
     };
+    /** AliasUpdate */
+    AliasUpdate: {
+      /** Alias */
+      alias: string;
+      /**
+       * Is Ambiguous
+       * @default false
+       */
+      is_ambiguous: boolean;
+      /** Reason */
+      reason?: string | null;
+      /**
+       * Status
+       * @default active
+       * @enum {string}
+       */
+      status: 'active' | 'inactive';
+    };
     /**
      * AnalyticsEventBatchInput
      * @description Bounded analytics batch envelope.
@@ -4255,6 +4445,26 @@ export interface components {
        */
       status?: string | null;
     };
+    /** AssignmentModeration */
+    AssignmentModeration: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: 'hide' | 'reject';
+      /** Reason */
+      reason?: string | null;
+    };
+    /** AssignmentPromotion */
+    AssignmentPromotion: {
+      /** Reason */
+      reason?: string | null;
+      /**
+       * Tier
+       * @enum {string}
+       */
+      tier: 'gold' | 'silver';
+    };
     /** AuthMeResponse */
     AuthMeResponse: {
       /** Capabilities */
@@ -4746,6 +4956,17 @@ export interface components {
       /** Next Offset */
       next_offset: number | null;
     };
+    /** Connection */
+    Connection: {
+      /** Kind */
+      kind: string;
+      /** Label */
+      label: string;
+      /** Recordings */
+      recordings: number;
+      /** Slug */
+      slug: string;
+    };
     /**
      * CorrectionMark
      * @description A segment range showing an accepted user correction instead of the machine text.
@@ -4766,6 +4987,15 @@ export interface components {
        * @description Start of the corrected segment in milliseconds
        */
       start_ms: number;
+    };
+    /** Coverage */
+    Coverage: {
+      /** Matched */
+      matched: number;
+      /** Month */
+      month: string;
+      /** Recordings */
+      recordings: number;
     };
     /**
      * CreateAPIKeyRequest
@@ -4801,6 +5031,202 @@ export interface components {
     CsrfTokenResponse: {
       /** Csrf Token */
       csrf_token: string;
+    };
+    /** EditorialChange */
+    EditorialChange: {
+      /** Reason */
+      reason?: string | null;
+    };
+    /** Entity */
+    Entity: {
+      /** Canonical Id */
+      canonical_id?: string | null;
+      /**
+       * Confidence Score
+       * @description Confidence score
+       */
+      confidence_score: number;
+      /**
+       * Description
+       * @description Optional label description
+       */
+      description?: string | null;
+      /**
+       * Id
+       * Format: uuid
+       * @description Label identifier
+       */
+      id: string;
+      /**
+       * Kind
+       * @description Label kind
+       */
+      kind: string;
+      /**
+       * Label
+       * @description Label text
+       */
+      label: string;
+      /** Parent Id */
+      parent_id?: string | null;
+      /**
+       * Publish Tier
+       * @description Publishing tier
+       */
+      publish_tier: string;
+      /**
+       * Slug
+       * @description Stable label slug
+       */
+      slug: string;
+      /**
+       * Source
+       * @description Label source
+       */
+      source: string;
+      /**
+       * Status
+       * @description Label lifecycle status
+       */
+      status: string;
+    };
+    /** EntityAlias */
+    EntityAlias: {
+      /** Alias */
+      alias: string;
+      /**
+       * Is Ambiguous
+       * @default false
+       */
+      is_ambiguous: boolean;
+      /**
+       * Status
+       * @default active
+       * @enum {string}
+       */
+      status: 'active' | 'inactive';
+    };
+    /** EntityCreate */
+    EntityCreate: {
+      /** Description */
+      description?: string | null;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | 'topic'
+        | 'person'
+        | 'series'
+        | 'category'
+        | 'event'
+        | 'game'
+        | 'org'
+        | 'meme'
+        | 'place'
+        | 'issue';
+      /** Label */
+      label: string;
+      /** Parent Id */
+      parent_id?: string | null;
+      /** Reason */
+      reason?: string | null;
+    };
+    /** EntityDetail */
+    EntityDetail: {
+      /** Aliases */
+      aliases: components['schemas']['EntityAlias'][];
+      /** Canonical Id */
+      canonical_id?: string | null;
+      /**
+       * Confidence Score
+       * @description Confidence score
+       */
+      confidence_score: number;
+      /**
+       * Description
+       * @description Optional label description
+       */
+      description?: string | null;
+      /** History */
+      history: {
+        [key: string]: unknown;
+      }[];
+      /**
+       * Id
+       * Format: uuid
+       * @description Label identifier
+       */
+      id: string;
+      /**
+       * Kind
+       * @description Label kind
+       */
+      kind: string;
+      /**
+       * Label
+       * @description Label text
+       */
+      label: string;
+      /** Parent Id */
+      parent_id?: string | null;
+      /** Publication Approved */
+      publication_approved: boolean;
+      /**
+       * Publish Tier
+       * @description Publishing tier
+       */
+      publish_tier: string;
+      /**
+       * Slug
+       * @description Stable label slug
+       */
+      slug: string;
+      /**
+       * Source
+       * @description Label source
+       */
+      source: string;
+      /**
+       * Status
+       * @description Label lifecycle status
+       */
+      status: string;
+    };
+    /** EntityMerge */
+    EntityMerge: {
+      /** Reason */
+      reason?: string | null;
+      /**
+       * Target Id
+       * Format: uuid
+       */
+      target_id: string;
+    };
+    /** EntityPage */
+    EntityPage: {
+      /** Has More */
+      has_more: boolean;
+      /** Items */
+      items: components['schemas']['Entity'][];
+    };
+    /** EntityUpdate */
+    EntityUpdate: {
+      /**
+       * Approve Publication
+       * @default false
+       */
+      approve_publication: boolean;
+      /** Description */
+      description?: string | null;
+      /** Label */
+      label?: string | null;
+      /** Parent Id */
+      parent_id?: string | null;
+      /** Reason */
+      reason?: string | null;
+      /** Status */
+      status?: ('candidate' | 'review' | 'published' | 'hidden' | 'rejected') | null;
     };
     /** EpisodeSearchGroup */
     EpisodeSearchGroup: {
@@ -5081,6 +5507,33 @@ export interface components {
       /** Transcript Id */
       transcript_id?: string | null;
     };
+    /** Health */
+    Health: {
+      /** Attempt Limit */
+      attempt_limit: number;
+      /** Chaptered */
+      chaptered: number;
+      /** Daily Limit */
+      daily_limit: number;
+      /** Jobs */
+      jobs: {
+        [key: string]: number;
+      };
+      /** Latest Success */
+      latest_success: string | null;
+      /** Reason */
+      reason: string | null;
+      /** Recordings */
+      recordings: number;
+      /** Review */
+      review: number;
+      /** Status */
+      status: string;
+      /** Usage */
+      usage: {
+        [key: string]: number;
+      };
+    };
     /**
      * HighlightRange
      * @description A half-open highlighted span measured in Unicode code points.
@@ -5289,6 +5742,20 @@ export interface components {
     LinkResponse: {
       /** Authorization Url */
       authorization_url: string;
+    };
+    /** ManualEvidence */
+    ManualEvidence: {
+      /** Person Role */
+      person_role?: ('subject' | 'mentioned' | 'guest' | 'caller' | 'host') | null;
+      /** Reason */
+      reason?: string | null;
+      /** Start Ms */
+      start_ms: number;
+      /**
+       * Video Id
+       * Format: uuid
+       */
+      video_id: string;
     };
     /** MentionMap */
     MentionMap: {
@@ -5790,6 +6257,29 @@ export interface components {
     Reason: {
       /** Reason */
       reason: string;
+    };
+    /** Recording */
+    Recording: {
+      /** Broadcast Date */
+      broadcast_date: string | null;
+      /** Chapter */
+      chapter: string | null;
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: 'appearance' | 'subject' | 'mention';
+      /** Snippet */
+      snippet: string | null;
+      /** Start Ms */
+      start_ms: number | null;
+      /** Title */
+      title: string;
+      /**
+       * Video Id
+       * Format: uuid
+       */
+      video_id: string;
     };
     /** RelatedEpisode */
     RelatedEpisode: {
@@ -6470,6 +6960,41 @@ export interface components {
       items: components['schemas']['SpeakerVoiceReference'][];
       /** Person Slug */
       person_slug: string;
+    };
+    /** Subject */
+    Subject: {
+      /** Kind */
+      kind: string;
+      /** Label */
+      label: string;
+      /** Slug */
+      slug: string;
+    };
+    /** SubjectPage */
+    SubjectPage: {
+      /** Children */
+      children: components['schemas']['Subject'][];
+      /** Description */
+      description: string | null;
+      /** Items */
+      items: components['schemas']['Recording'][];
+      /** Kind */
+      kind: string;
+      /** Label */
+      label: string;
+      /** Months */
+      months: components['schemas']['Coverage'][];
+      parent: components['schemas']['Subject'] | null;
+      /** Related */
+      related: components['schemas']['Connection'][];
+      /** Roles */
+      roles: {
+        [key: string]: number;
+      };
+      /** Slug */
+      slug: string;
+      /** Total */
+      total: number;
     };
     /** SupportConfig */
     SupportConfig: {
@@ -7684,6 +8209,385 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_entities_admin_archive_entities_get: {
+    parameters: {
+      query?: {
+        q?: string;
+        kind?:
+          | (
+              | 'topic'
+              | 'person'
+              | 'series'
+              | 'category'
+              | 'event'
+              | 'game'
+              | 'org'
+              | 'meme'
+              | 'place'
+              | 'issue'
+            )
+          | null;
+        status?: string | null;
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntityPage'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  create_entity_admin_archive_entities_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EntityCreate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntityDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  get_entity_admin_archive_entities__label_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        label_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntityDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_entity_admin_archive_entities__label_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        label_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EntityUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntityDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_alias_admin_archive_entities__label_id__aliases_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        label_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AliasUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntityDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  add_manual_evidence_admin_archive_entities__label_id__assignments_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        label_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ManualEvidence'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntityDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  moderate_assignment_admin_archive_entities__label_id__assignments__assignment_id__moderate_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        label_id: string;
+        assignment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssignmentModeration'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntityDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  promote_assignment_admin_archive_entities__label_id__assignments__assignment_id__promote_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        label_id: string;
+        assignment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssignmentPromotion'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntityDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  merge_entity_admin_archive_entities__label_id__merge_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        label_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EntityMerge'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntityDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  undo_entity_change_admin_archive_entities__label_id__undo_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        label_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EditorialChange'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EntityDetail'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  intelligence_health_admin_archive_intelligence_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Health'];
         };
       };
     };
@@ -9608,6 +10512,8 @@ export interface operations {
         limit?: number;
         /** @description Opaque cursor returned by the previous page */
         cursor?: string | null;
+        /** @description Filter topic labels, slugs, and active aliases */
+        q?: string | null;
       };
       header?: never;
       path?: never;
@@ -9622,6 +10528,42 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ArchiveDiscoveryResponse'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  subject_page_archive_entities__key__get: {
+    parameters: {
+      query?: {
+        role?: ('appearance' | 'subject' | 'mention') | null;
+        month?: string | null;
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SubjectPage'];
         };
       };
       /** @description Validation Error */

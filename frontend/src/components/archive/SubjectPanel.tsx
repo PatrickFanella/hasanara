@@ -4,28 +4,16 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { http } from '../../services/api';
 import { topicHref, topicKindLabel } from '../../features/archive/exploreModel';
 import { buildTimestampLink, formatDate, formatTimestamp } from '../../features/archive/format';
+import type { components } from '../../types/generated/api';
 
-type Subject = { slug: string; label: string; kind: string };
-type Month = { month: string; matched: number; recordings: number };
-const roles = { appearance: 'Appearances', subject: 'Discussions', mention: 'Mentions' };
-type Role = keyof typeof roles;
-type SubjectPage = Subject & {
-  description: string | null;
-  parent: Subject | null;
-  children: Subject[];
-  related: (Subject & { recordings: number })[];
-  roles: Partial<Record<Role, number>>;
-  months: Month[];
-  total: number;
-  items: {
-    video_id: string;
-    title: string;
-    start_ms: number | null;
-    broadcast_date: string | null;
-    chapter: string | null;
-    snippet: string | null;
-    role: Role;
-  }[];
+type Subject = components['schemas']['Subject'];
+type Month = components['schemas']['Coverage'];
+type SubjectPage = components['schemas']['SubjectPage'];
+type Role = components['schemas']['Recording']['role'];
+const roles: Record<Role, string> = {
+  appearance: 'Appearances',
+  subject: 'Discussions',
+  mention: 'Mentions',
 };
 
 const subjectLink = ({ slug, label }: Subject) =>

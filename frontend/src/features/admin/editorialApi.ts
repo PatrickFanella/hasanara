@@ -1,18 +1,10 @@
 import { http } from '../../services/api';
-import type { ArchiveLabelResponse } from '../../types/api';
+import type { components } from '../../types/generated/api';
 
 export const entityEndpoint = 'admin/archive/entities';
 
-interface Entity extends ArchiveLabelResponse {
-  parent_id: string | null;
-  canonical_id: string | null;
-}
-
-export interface EntityAlias {
-  alias: string;
-  status: 'active' | 'inactive';
-  is_ambiguous: boolean;
-}
+type EntityPage = components['schemas']['EntityPage'];
+export type EntityAlias = components['schemas']['EntityAlias'];
 
 export interface EntityHistoryEntry {
   id: number;
@@ -24,16 +16,9 @@ export interface EntityHistoryEntry {
   new_value: Record<string, unknown>;
 }
 
-export interface EntityDetail extends Entity {
-  aliases: EntityAlias[];
+export type EntityDetail = Omit<components['schemas']['EntityDetail'], 'history'> & {
   history: EntityHistoryEntry[];
-  publication_approved: boolean;
-}
-
-interface EntityPage {
-  items: Entity[];
-  has_more: boolean;
-}
+};
 
 export async function getEntityPage(searchParams: Record<string, string>, signal?: AbortSignal) {
   return http.get(entityEndpoint, { searchParams, signal }).json<EntityPage>();

@@ -1,11 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { http } from '../../services/api';
+import type { components } from '../../types/generated/api';
 
-type Report = {
-  status: string;
-  reason: string | null;
-  jobs: Record<string, number>;
+type Report = Omit<components['schemas']['Health'], 'usage'> & {
   usage: {
     attempts_24h: number;
     recorded_cost_usd_24h: number;
@@ -13,12 +11,6 @@ type Report = {
     recent_finished: number;
     recent_failures: number;
   };
-  daily_limit: number;
-  attempt_limit: number;
-  latest_success: string | null;
-  recordings: number;
-  chaptered: number;
-  review: number;
 };
 
 export default function AdminIntelligence() {
