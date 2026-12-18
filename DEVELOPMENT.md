@@ -100,6 +100,17 @@ For the first backend-only release, follow [the prepared adoption steps](docs/ba
 
 The core preflight fails unless both trees are clean, the core checkout matches the manifest's `source_commit`, and every rendered image matches the manifest. It covers the `hasanara` project only; the web container is outside it. See the core [client branding guide](core/docs/deployment/client-branding.md#production-deployment-layout) for the layout contract, and [the Almaz cutover runbook](docs/almaz-cutover.md) for moving the running installation to this layout.
 
+## Search index maintenance
+
+On HasanAra, PostgreSQL flushes pending updates to the two main full-text indexes at 512 KiB. This limits how much extra data each search reads during transcript backfills. The tradeoff is more frequent index writes. After recreating either index, restore its setting in the archive database.
+
+```sql
+ALTER INDEX segments_text_tsv_idx SET (gin_pending_list_limit = 512);
+ALTER INDEX youtube_segments_caption_only_tsv_idx SET (gin_pending_list_limit = 512);
+```
+
+To return to the database default, use `RESET (gin_pending_list_limit)` in place of each `SET` clause.
+
 ## Deploy the web image
 
 The web container runs in its own Compose project, `hasanara-web`, outside the core `hasanara` project that the core release preflight validates. Core is headless: from Rekolekt `5d71685` on, its preflight accepts only the services in its manifest. Caddy proxies `hasanara.tv` to `hasanara-web:80` on the `management` network (through `umami-site-proxy`) and strips `/api` before proxying to `hasanara-api:8000`; the container name, network and host port stay as they were.
