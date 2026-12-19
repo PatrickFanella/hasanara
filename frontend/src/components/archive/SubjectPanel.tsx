@@ -7,6 +7,7 @@ import { buildTimestampLink, formatDate, formatTimestamp } from '../../features/
 import type { components } from '../../types/generated/api';
 
 type Subject = components['schemas']['Subject'];
+type Connection = components['schemas']['Connection'];
 type Month = components['schemas']['Coverage'];
 type SubjectPage = components['schemas']['SubjectPage'];
 type Role = components['schemas']['Recording']['role'];
@@ -111,19 +112,47 @@ export default function SubjectPanel({ name, trend = false }: { name: string; tr
     queryKey: ['subject', name, role, month, offset],
     queryFn: async ({ signal }) => {
       const searchParams = new URLSearchParams({ limit: String(size), offset: String(offset) });
+      // Related subjects are loaded independently below. Older deployments ignore this
+      // parameter and return them inline, which remains a supported fallback.
+      searchParams.set('include_related', 'false');
       if (role) searchParams.set('role', role);
       if (month) searchParams.set('month', month);
       const result = await http.get('archive/entities/' + encodeURIComponent(name), {
         signal,
         searchParams,
-        // Only the unfiltered first page computes related subjects across the archive.
-        ...(offset === 0 && !role && !month ? { timeout: 30_000 } : {}),
         throwHttpErrors: false,
         retry: 0,
       });
       if (result.status === 404) return null;
       if (!result.ok) throw new Error('Subject unavailable');
       return result.json<SubjectPage>();
+    },
+    retry: false,
+  });
+  const subjectSlug = data?.slug;
+  const shouldLoadRelated = Boolean(subjectSlug) && offset === 0 && !role && !month;
+  const inlineRelated = data?.related ?? [];
+  const {
+    data: related = [],
+    isError: relatedIsError,
+    refetch: refetchRelated,
+  } = useQuery({
+    queryKey: ['subject-related', subjectSlug],
+    enabled: shouldLoadRelated && inlineRelated.length === 0,
+    queryFn: async ({ signal }) => {
+      if (!subjectSlug) return [];
+      const result = await http.get(
+        'archive/entities/' + encodeURIComponent(subjectSlug) + '/related',
+        {
+          signal,
+          throwHttpErrors: false,
+          retry: 0,
+        }
+      );
+      // An older API with no inline matches also has no separate endpoint.
+      if (result.status === 404) return [];
+      if (!result.ok) throw new Error('Related subjects unavailable');
+      return result.json<Connection[]>();
     },
     retry: false,
   });
@@ -153,6 +182,7 @@ export default function SubjectPanel({ name, trend = false }: { name: string; tr
     ) : null;
   const active = data.months.find((m) => m.month === month);
   const links = [...(data.parent ? [data.parent] : []), ...data.children];
+  const relatedSubjects = inlineRelated.length > 0 ? inlineRelated : related;
   const target = new URLSearchParams({ view: 'trends', entity: data.slug });
   if (role) target.set('role', role);
   return (
@@ -257,11 +287,11 @@ export default function SubjectPanel({ name, trend = false }: { name: string; tr
           </button>
         </div>
       )}
-      {data.related.length > 0 && (
+      {shouldLoadRelated && relatedSubjects.length > 0 && (
         <div>
           <h3 className="font-semibold">In the same ten minutes</h3>
           <div className="flex flex-wrap gap-x-4">
-            {data.related.map((item) => (
+            {relatedSubjects.map((item) => (
               <Link
                 key={item.slug}
                 className="action-link inline-flex min-h-11 items-center text-sm"
@@ -273,6 +303,14 @@ export default function SubjectPanel({ name, trend = false }: { name: string; tr
             ))}
           </div>
         </div>
+      )}
+      {shouldLoadRelated && relatedIsError && relatedSubjects.length === 0 && (
+        <p className="text-sm text-muted">
+          Related subjects are unavailable.{' '}
+          <button className="action-link" onClick={() => void refetchRelated()}>
+            Retry
+          </button>
+        </p>
       )}
     </section>
   );

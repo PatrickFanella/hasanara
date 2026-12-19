@@ -49,7 +49,9 @@ it('drills down from monthly coverage to confirmed appearances and timecoded evi
   });
   open(<SubjectPanel name="Guest" trend />);
   expect(await screen.findByText('20%')).toBeVisible();
-  expect(request.mock.calls[0][1]?.timeout).toBe(30_000);
+  expect((request.mock.calls[0][1]?.searchParams as URLSearchParams).get('include_related')).toBe(
+    'false'
+  );
   expect(screen.getByRole('link', { name: /Interview/ })).toHaveAttribute(
     'href',
     '/v/vid?t=12&t_ms=12500#moment-12500'
@@ -68,6 +70,91 @@ it('drills down from monthly coverage to confirmed appearances and timecoded evi
   expect(params.get('role')).toBe('appearance');
   expect(params.get('month')).toBe('2024-11');
   expect(request.mock.calls.at(-1)?.[1]?.timeout).toBeUndefined();
+});
+
+it('loads related subjects separately when the main response omits them', async () => {
+  let finishRelated!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finishRelated = resolve;
+  });
+  const request = vi
+    .spyOn(http, 'get')
+    .mockImplementationOnce(
+      (async () =>
+        new Response(
+          JSON.stringify({
+            slug: 'new-york',
+            label: 'New York',
+            kind: 'topic',
+            parent: null,
+            children: [],
+            related: [],
+            roles: { subject: 1 },
+            months: [],
+            total: 1,
+            items: [
+              {
+                video_id: 'vid',
+                title: 'City discussion',
+                start_ms: 0,
+                broadcast_date: '2024-11-01',
+                role: 'subject',
+                snippet: null,
+              },
+            ],
+          }),
+          { status: 200 }
+        )) as unknown as typeof http.get
+    )
+    .mockImplementationOnce((() => pending) as unknown as typeof http.get);
+  open(<SubjectPanel name="New York" />);
+  expect(await screen.findByRole('link', { name: /City discussion/ })).toBeVisible();
+  expect(screen.queryByRole('link', { name: /History/ })).toBeNull();
+  finishRelated(
+    new Response(
+      JSON.stringify([{ slug: 'history', label: 'History', kind: 'topic', recordings: 2 }])
+    )
+  );
+  expect(await screen.findByRole('link', { name: /History/ })).toBeVisible();
+  expect(request.mock.calls[1][0]).toBe('archive/entities/new-york/related');
+});
+
+it('keeps the subject usable and retries when related subjects fail', async () => {
+  const request = vi
+    .spyOn(http, 'get')
+    .mockImplementationOnce(
+      (async () =>
+        new Response(
+          JSON.stringify({
+            slug: 'new-york',
+            label: 'New York',
+            kind: 'topic',
+            parent: null,
+            children: [],
+            related: [],
+            roles: { subject: 1 },
+            months: [],
+            total: 1,
+            items: [],
+          }),
+          { status: 200 }
+        )) as unknown as typeof http.get
+    )
+    .mockImplementationOnce(
+      (async () => new Response('{}', { status: 503 })) as unknown as typeof http.get
+    )
+    .mockImplementationOnce(
+      (async () =>
+        new Response(
+          JSON.stringify([{ slug: 'history', label: 'History', kind: 'topic', recordings: 2 }]),
+          { status: 200 }
+        )) as unknown as typeof http.get
+    );
+  open(<SubjectPanel name="New York" />);
+  expect(await screen.findByText('1 matching recording')).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('link', { name: /History/ })).toBeVisible();
+  expect(request.mock.calls).toHaveLength(3);
 });
 
 it('distinguishes missing subjects from transport failures', async () => {
