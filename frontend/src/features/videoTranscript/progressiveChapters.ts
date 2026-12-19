@@ -26,13 +26,14 @@ function landmarkAt(segment: Segment, landmarks: VideoChapter[]) {
 
 export function buildProgressiveTranscriptChapters(
   segments: Segment[],
-  landmarks: VideoChapter[] = []
+  landmarks: VideoChapter[] = [],
+  firstSegment = 0
 ): ProgressiveTranscriptChapter[] {
-  if (segments.length === 0) return [];
+  if (firstSegment >= segments.length) return [];
   const orderedLandmarks = [...landmarks].sort((a, b) => a.start_ms - b.start_ms);
   const chapters: ProgressiveTranscriptChapter[] = [];
-  let startSegment = 0;
-  let currentLandmark = landmarkAt(segments[0], orderedLandmarks);
+  let startSegment = firstSegment;
+  let currentLandmark = landmarkAt(segments[firstSegment], orderedLandmarks);
 
   const finish = (endSegment: number) => {
     const first = segments[startSegment];
@@ -48,7 +49,7 @@ export function buildProgressiveTranscriptChapters(
     });
   };
 
-  for (let segmentIndex = 1; segmentIndex < segments.length; segmentIndex += 1) {
+  for (let segmentIndex = firstSegment + 1; segmentIndex < segments.length; segmentIndex += 1) {
     const segment = segments[segmentIndex];
     const nextLandmark = landmarkAt(segment, orderedLandmarks);
     const landmarkChanged = nextLandmark?.chapter_index !== currentLandmark?.chapter_index;
@@ -90,6 +91,18 @@ export function filterBlocksForChapters(
       )
     )
   );
+}
+
+/** Drop the sentences before `firstSegment`, trimming a block that spans it. */
+export function blocksFromSegment(blocks: TranscriptBlock[], firstSegment: number) {
+  if (firstSegment <= 0) return blocks;
+  return blocks
+    .map((block) =>
+      block.segment_ids.some((id) => id < firstSegment)
+        ? { ...block, segment_ids: block.segment_ids.filter((id) => id >= firstSegment) }
+        : block
+    )
+    .filter((block) => block.segment_ids.length > 0);
 }
 
 export function filterTurnsForChapters(

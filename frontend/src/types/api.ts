@@ -562,6 +562,8 @@ export interface VideoChaptersResponse {
 }
 
 export interface VideoInfo {
+  /** Where the broadcast really begins; null when unknown. */
+  content_start_ms?: number | null;
   id: UUID;
   youtube_id: string;
   title?: string | null;

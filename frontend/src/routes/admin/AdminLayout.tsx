@@ -88,6 +88,22 @@ export default function AdminLayout() {
           >
             Chapters
           </NavLink>
+          <NavLink
+            className={({ isActive }) =>
+              `nav-link rounded-md px-3 py-2 ${isActive ? 'bg-surface-muted font-semibold text-ink' : ''}`
+            }
+            to="/admin/stream-starts"
+          >
+            Stream starts
+          </NavLink>
+          <NavLink
+            className={({ isActive }) =>
+              `nav-link rounded-md px-3 py-2 ${isActive ? 'bg-surface-muted font-semibold text-ink' : ''}`
+            }
+            to="/admin/dictionary"
+          >
+            Dictionary
+          </NavLink>
         </nav>
         <Outlet />
       </div>

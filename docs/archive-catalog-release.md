@@ -60,6 +60,21 @@ There is no migration, and only the enrichment worker needs replacement. On 2026
 
 There is no migration, and only the enrichment worker needs replacement. The prompts are unchanged, so windows saved by the previous image are reused. Replace the worker while it is waiting for the daily quota. Drafts saved before this release keep their topics.
 
+## Stream starts and dictionary
+
+[Rekolekt #46](https://github.com/subculture-collective/rekolekt/pull/46) stores where each broadcast starts and adds a dictionary of words that transcripts often get wrong. Migration `20261219_stream_starts` adds the columns and tables. Text before a stored start stays in the database but leaves search, topics and chapters. Dictionary changes keep the machine text, so editing or removing an entry restores it.
+
+Both images come from `0dce6f9a7488e5e40de331926a30ee6ce9463ee2`:
+
+- [Release 24980](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24980) built and signed the API image. Its [evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24980/artifacts/selective-backend-release-api) has SHA-256 `29346a5be59f688ddeeaa958355244430139132d86137e1b5057b6ad65f1823d`.
+- [Release 24981](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24981) built and signed the CUDA worker. Its [evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24981/artifacts/selective-backend-release-ingest-cuda) has SHA-256 `e5d2d052a71b011666f56dd3b472f5339ea166f9cb37e5653cebce4a68ee0466`.
+
+Follow steps 2 to 7 of [the backend adoption guide](backend-only-core-adoption.md): drain the worker, run the migration, then replace the worker and every service that uses the API image. Afterwards, store the starts of existing broadcasts from the restarted worker container, which includes the script:
+
+1. Run `python3 scripts/backfill_stream_starts.py` and read the counts. It changes nothing without `--apply`.
+2. Run it again with `--apply`.
+3. Check the uncertain ones at `/admin/stream-starts` and add words at `/admin/dictionary`.
+
 ## Activation on Almaz
 
 1. Record the previous deployment revision, service images and queue pause state. Update the clean deployment checkout and its core submodule together. Set only `HASANARA_API_IMAGE` to the new digest from [the manifest](../release-images.json) and run `bin/compose-prod preflight`.

@@ -1075,6 +1075,111 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/transcripts/dictionary': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List dictionary entries (Admin) */
+    get: operations['list_dictionary_admin_transcripts_dictionary_get'];
+    put?: never;
+    /** Add a dictionary entry (Admin) */
+    post: operations['create_dictionary_entry_admin_transcripts_dictionary_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/transcripts/dictionary/apply': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Correct a batch of transcripts (Admin) */
+    post: operations['apply_dictionary_admin_transcripts_dictionary_apply_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/transcripts/dictionary/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Show what an entry would change (Admin) */
+    post: operations['preview_dictionary_entry_admin_transcripts_dictionary_preview_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/transcripts/dictionary/{entry_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Change a dictionary entry (Admin) */
+    put: operations['update_dictionary_entry_admin_transcripts_dictionary__entry_id__put'];
+    post?: never;
+    /** Delete a dictionary entry (Admin) */
+    delete: operations['delete_dictionary_entry_admin_transcripts_dictionary__entry_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/transcripts/stream-starts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List detected broadcast starts (Admin) */
+    get: operations['list_stream_starts_admin_transcripts_stream_starts_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/transcripts/stream-starts/{video_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set a broadcast start (Admin) */
+    put: operations['set_stream_start_admin_transcripts_stream_starts__video_id__put'];
+    post?: never;
+    /** Return to the detected start (Admin) */
+    delete: operations['reset_stream_start_admin_transcripts_stream_starts__video_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/users': {
     parameters: {
       query?: never;
@@ -5056,6 +5161,103 @@ export interface components {
       /** Csrf Token */
       csrf_token: string;
     };
+    /** DictionaryApplied */
+    DictionaryApplied: {
+      /** Changed */
+      changed: number;
+      /** Remaining */
+      remaining: number;
+    };
+    /** DictionaryEntry */
+    DictionaryEntry: {
+      /**
+       * Active
+       * @default true
+       */
+      active: boolean;
+      /**
+       * Case Sensitive
+       * @default false
+       */
+      case_sensitive: boolean;
+      /**
+       * Heard
+       * @description Wrong versions found in transcripts
+       */
+      heard?: string[];
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Note */
+      note?: string | null;
+      /**
+       * Term
+       * @description The correct spelling
+       */
+      term: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+    };
+    /** DictionaryInput */
+    DictionaryInput: {
+      /**
+       * Active
+       * @default true
+       */
+      active: boolean;
+      /**
+       * Case Sensitive
+       * @default false
+       */
+      case_sensitive: boolean;
+      /**
+       * Heard
+       * @description Wrong versions found in transcripts
+       */
+      heard?: string[];
+      /** Note */
+      note?: string | null;
+      /**
+       * Term
+       * @description The correct spelling
+       */
+      term: string;
+    };
+    /** DictionaryList */
+    DictionaryList: {
+      /** Corrected Segments */
+      corrected_segments: number;
+      /** Items */
+      items: components['schemas']['DictionaryEntry'][];
+    };
+    /** DictionaryPreview */
+    DictionaryPreview: {
+      /** Recordings */
+      recordings: number;
+      /** Samples */
+      samples: components['schemas']['DictionarySample'][];
+      /** Segments */
+      segments: number;
+    };
+    /** DictionarySample */
+    DictionarySample: {
+      /** After */
+      after: string;
+      /** Before */
+      before: string;
+      /** Start Ms */
+      start_ms: number;
+      /**
+       * Video Id
+       * Format: uuid
+       */
+      video_id: string;
+    };
     /** EditorialChange */
     EditorialChange: {
       /** Reason */
@@ -7067,6 +7269,55 @@ export interface components {
       /** Person Slug */
       person_slug: string;
     };
+    /** StreamStartItem */
+    StreamStartItem: {
+      /** Broadcast Date */
+      broadcast_date: string | null;
+      /** Content Start Ms */
+      content_start_ms: number | null;
+      /** Duration Seconds */
+      duration_seconds: number | null;
+      /**
+       * Opening
+       * @description What is said from the start, or from the suggested start
+       */
+      opening: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'auto' | 'review' | 'none' | 'manual';
+      /** Suggested Ms */
+      suggested_ms: number | null;
+      /** Title */
+      title: string | null;
+      /**
+       * Video Id
+       * Format: uuid
+       */
+      video_id: string;
+      /** Youtube Id */
+      youtube_id: string;
+    };
+    /** StreamStartPage */
+    StreamStartPage: {
+      /** Counts */
+      counts: {
+        [key: string]: number;
+      };
+      /** Items */
+      items: components['schemas']['StreamStartItem'][];
+      /** Total */
+      total: number;
+    };
+    /** StreamStartUpdate */
+    StreamStartUpdate: {
+      /**
+       * Start Ms
+       * @description 0 when the recording has no pre-show
+       */
+      start_ms: number;
+    };
     /** Subject */
     Subject: {
       /** Kind */
@@ -7496,6 +7747,11 @@ export interface components {
        * @description YouTube channel name
        */
       channel_name?: string | null;
+      /**
+       * Content Start Ms
+       * @description Where the broadcast starts after pre-show music; set only when known, on single-video reads
+       */
+      content_start_ms?: number | null;
       /**
        * Created At
        * @description Local row creation time
@@ -10268,6 +10524,276 @@ export interface operations {
         };
         content: {
           'application/json': unknown;
+        };
+      };
+    };
+  };
+  list_dictionary_admin_transcripts_dictionary_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DictionaryList'];
+        };
+      };
+    };
+  };
+  create_dictionary_entry_admin_transcripts_dictionary_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DictionaryInput'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DictionaryEntry'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  apply_dictionary_admin_transcripts_dictionary_apply_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DictionaryApplied'];
+        };
+      };
+    };
+  };
+  preview_dictionary_entry_admin_transcripts_dictionary_preview_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DictionaryInput'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DictionaryPreview'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  update_dictionary_entry_admin_transcripts_dictionary__entry_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DictionaryInput'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DictionaryEntry'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  delete_dictionary_entry_admin_transcripts_dictionary__entry_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_stream_starts_admin_transcripts_stream_starts_get: {
+    parameters: {
+      query?: {
+        status?: 'auto' | 'review' | 'none' | 'manual';
+        q?: string | null;
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StreamStartPage'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  set_stream_start_admin_transcripts_stream_starts__video_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        video_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StreamStartUpdate'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StreamStartItem'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  reset_stream_start_admin_transcripts_stream_starts__video_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        video_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StreamStartItem'];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

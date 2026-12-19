@@ -42,6 +42,8 @@ const AdminVideoMetadata = lazy(() => import('./routes/admin/AdminVideoMetadata'
 const AdminIntelligence = lazy(() => import('./routes/admin/AdminIntelligence'));
 const AdminLabelIntelligence = lazy(() => import('./routes/admin/AdminLabelIntelligence'));
 const AdminChapterReview = lazy(() => import('./routes/admin/AdminChapterReview'));
+const AdminStreamStarts = lazy(() => import('./routes/admin/AdminStreamStarts'));
+const AdminDictionary = lazy(() => import('./routes/admin/AdminDictionary'));
 
 const router = createBrowserRouter([
   {
@@ -254,6 +256,22 @@ const router = createBrowserRouter([
             element: (
               <Page>
                 <AdminChapterReview />
+              </Page>
+            ),
+          },
+          {
+            path: 'stream-starts',
+            element: (
+              <Page>
+                <AdminStreamStarts />
+              </Page>
+            ),
+          },
+          {
+            path: 'dictionary',
+            element: (
+              <Page>
+                <AdminDictionary />
               </Page>
             ),
           },

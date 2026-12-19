@@ -176,6 +176,49 @@ describe('VideoPage', () => {
     expect(screen.getByLabelText('End time')).toHaveValue('00:00:24');
   });
 
+  it('folds the pre-show, skips to the start and opens on request', async () => {
+    mockAuth();
+    mockEpisode({
+      video_id: 'video-1',
+      segments: [
+        { start_ms: 1_000, end_ms: 9_000, text: 'Lofi music lyrics.' },
+        ...defaultTranscript.segments,
+      ],
+      blocks: [
+        { block_index: 0, start_ms: 1_000, end_ms: 18_000, text: 'Mixed', segment_ids: [0, 1] },
+        { block_index: 1, start_ms: 18_000, end_ms: 24_000, text: 'More', segment_ids: [2] },
+      ],
+    });
+    vi.mocked(api.getVideo).mockResolvedValue({
+      ...defaultVideo,
+      content_start_ms: 12_000,
+    } as never);
+    renderVideo();
+    expect(await screen.findByText('First sentence.')).toBeInTheDocument();
+    expect(screen.queryByText('Lofi music lyrics.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip to start' }));
+    expect(playerMocks.seekTo).toHaveBeenCalledWith(12, { play: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Show pre-show text' }));
+    expect(await screen.findByText('Lofi music lyrics.')).toBeInTheDocument();
+  });
+
+  it('opens the pre-show for a link that points into it', async () => {
+    mockAuth();
+    mockEpisode({
+      video_id: 'video-1',
+      segments: [
+        { start_ms: 1_000, end_ms: 9_000, text: 'Lofi music lyrics.' },
+        ...defaultTranscript.segments,
+      ],
+    });
+    vi.mocked(api.getVideo).mockResolvedValue({
+      ...defaultVideo,
+      content_start_ms: 12_000,
+    } as never);
+    renderVideo('/v/video-1?t=2');
+    expect(await screen.findByText('Lofi music lyrics.')).toBeInTheDocument();
+  });
+
   it('renders people and content tags near the VOD metadata', async () => {
     vi.spyOn(http, 'get').mockImplementation(((path: string) => {
       if (path === 'auth/me') {

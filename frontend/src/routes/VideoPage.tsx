@@ -37,6 +37,7 @@ import {
   normalizeTranscriptText,
 } from '../features/videoTranscript/transcript';
 import {
+  blocksFromSegment,
   buildProgressiveTranscriptChapters,
   chapterForSegment,
   filterBlocksForChapters,
@@ -144,6 +145,7 @@ export default function VideoPage() {
   const [activeBlockIndex, setActiveBlockIndex] = useState<number | null>(null);
   const [activeTranscriptChapter, setActiveTranscriptChapter] = useState(0);
   const [fullTranscript, setFullTranscript] = useState(false);
+  const [showPreShow, setShowPreShow] = useState(false);
   const [viewMode, setViewMode] = useState<'standard' | 'theater' | 'reader'>('standard');
   const [isPlayingMatches, setIsPlayingMatches] = useState(false);
   const [autoFollowEnabled, setAutoFollowEnabled] = useState(
@@ -412,14 +414,22 @@ export default function VideoPage() {
     }
   }, [user, videoId]);
 
+  // Music and waiting before the greeting stays in the transcript, folded away.
+  const contentStartMs = video?.content_start_ms ?? 0;
+  const preShowSegments = useMemo(() => {
+    const first = (transcript?.segments ?? []).findIndex((seg) => seg.end_ms > contentStartMs);
+    return contentStartMs > 0 ? Math.max(0, first) : 0;
+  }, [contentStartMs, transcript?.segments]);
+  const firstShownSegment = showPreShow ? 0 : preShowSegments;
   const formattedBlocks = useMemo(
     () => transcript?.blocks?.filter((block) => block.text.trim()) ?? [],
     [transcript?.blocks]
   );
   const hasFormattedBlocks = formattedBlocks.length > 0;
   const transcriptChapters = useMemo(
-    () => buildProgressiveTranscriptChapters(transcript?.segments ?? [], chapters),
-    [chapters, transcript?.segments]
+    () =>
+      buildProgressiveTranscriptChapters(transcript?.segments ?? [], chapters, firstShownSegment),
+    [chapters, firstShownSegment, transcript?.segments]
   );
   const mountedTranscriptChapters = useMemo(
     () =>
@@ -429,23 +439,34 @@ export default function VideoPage() {
     [activeTranscriptChapter, fullTranscript, transcriptChapters]
   );
   const visibleFormattedBlocks = useMemo(
-    () => filterBlocksForChapters(formattedBlocks, transcriptChapters, mountedTranscriptChapters),
-    [formattedBlocks, mountedTranscriptChapters, transcriptChapters]
+    () =>
+      filterBlocksForChapters(
+        blocksFromSegment(formattedBlocks, firstShownSegment),
+        transcriptChapters,
+        mountedTranscriptChapters
+      ),
+    [firstShownSegment, formattedBlocks, mountedTranscriptChapters, transcriptChapters]
   );
 
   const mountSegmentChapter = useCallback(
     (segmentIndex: number) => {
+      if (segmentIndex < firstShownSegment) {
+        // A link or search match inside the pre-show opens it.
+        setShowPreShow(true);
+        return true;
+      }
       if (fullTranscript) return false;
       const chapterIndex = chapterForSegment(transcriptChapters, segmentIndex);
       if (chapterIndex < 0 || chapterIndex === activeTranscriptChapter) return false;
       setActiveTranscriptChapter(chapterIndex);
       return true;
     },
-    [activeTranscriptChapter, fullTranscript, transcriptChapters]
+    [activeTranscriptChapter, firstShownSegment, fullTranscript, transcriptChapters]
   );
 
   useEffect(() => {
     setActiveTranscriptChapter(0);
+    setShowPreShow(false);
     setFullTranscript(false);
   }, [videoId]);
 
@@ -864,8 +885,12 @@ export default function VideoPage() {
   }
 
   const episodeTopics = useMemo(
-    () => findEpisodeTopics(transcript?.segments ?? [], topicCandidates(video, intelligence)),
-    [intelligence, transcript?.segments, video]
+    () =>
+      findEpisodeTopics(
+        (transcript?.segments ?? []).slice(preShowSegments),
+        topicCandidates(video, intelligence)
+      ),
+    [intelligence, preShowSegments, transcript?.segments, video]
   );
   const activeTopic = episodeTopics.find((topic) => topic.key === activeTopicKey) ?? null;
   const outlineChapters = useMemo(() => visibleOutlineChapters(chapters), [chapters]);
@@ -1001,7 +1026,13 @@ export default function VideoPage() {
         const segmentIndex = transcript?.segments.findIndex(
           (segment) => currentMs >= segment.start_ms && currentMs < segment.end_ms
         );
-        if (segmentIndex != null && segmentIndex >= 0 && autoFollowEnabled)
+        // Playing the pre-show leaves it folded.
+        if (
+          segmentIndex != null &&
+          segmentIndex >= 0 &&
+          segmentIndex >= firstShownSegment &&
+          autoFollowEnabled
+        )
           mountSegmentChapter(segmentIndex);
       }}
     >
@@ -1032,6 +1063,33 @@ export default function VideoPage() {
         )
       }
     </PlaybackProgress>
+  );
+
+  const skipToStart = () => {
+    setAutoFollowEnabled(true);
+    jumpTo(contentStartMs);
+  };
+  const preShowNotice = preShowSegments > 0 && (
+    <div className="transcript-preshow" role="group" aria-label="Pre-show">
+      <span className="mr-auto">
+        <strong className="text-ink">Pre-show</strong> · The stream starts at{' '}
+        <span className="font-mono text-ink">{formatTimestamp(contentStartMs)}</span>
+      </span>
+      <button type="button" className="toolbar-button toolbar-button-accent" onClick={skipToStart}>
+        Skip to start
+      </button>
+      <button
+        type="button"
+        className="toolbar-button"
+        aria-expanded={showPreShow}
+        onClick={() => {
+          setActiveTranscriptChapter(0);
+          setShowPreShow((current) => !current);
+        }}
+      >
+        {showPreShow ? 'Hide pre-show text' : 'Show pre-show text'}
+      </button>
+    </div>
   );
 
   const progressiveNav = transcriptChapters.length > 1 && (
@@ -1121,6 +1179,11 @@ export default function VideoPage() {
         actions={
           video ? (
             <>
+              {isMobileEpisode && preShowSegments > 0 && (
+                <button type="button" className="btn-primary" onClick={skipToStart}>
+                  Skip to start
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-secondary"
@@ -1457,6 +1520,7 @@ export default function VideoPage() {
                       sourceLabel={transcript.source_label}
                       blocks={hasFormattedBlocks ? formattedBlocks : []}
                     />
+                    {preShowNotice}
                     {progressiveNav}
                     {hasFormattedBlocks ? (
                       <FormattedTranscriptDocument
