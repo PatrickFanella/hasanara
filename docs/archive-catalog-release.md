@@ -52,6 +52,14 @@ Only the enrichment worker needs replacement. Leave the additive column and ledg
 
 There is no migration, and only the enrichment worker needs replacement. On 2026-12-19 an image built from the same source passed the [staged test](#staged-flash-enrichment) on the interval that had failed. Continue with step 3 there. The worker refuses the full recording while its failure-rate check is halted. Wait for older attempts to leave the 24-hour window. Do not run `--resume-queue` to clear the check before the recording passes.
 
+## One-off topic filter
+
+[Rekolekt #45](https://github.com/subculture-collective/rekolekt/pull/45) stops the free model from creating a topic unless at least three passages support it and its name has no explicit wording. Topics already approved still attach as before, and paid output is unchanged. Each free run lists the names it removed in `metrics.filtered_topics`. The rule and an audit query are in [the free inference guide](../core/docs/deployment/free-inference.md).
+
+[Release 24963](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24963) built and signed the API image at `cbd455cfc020414233ed3efc7a2aa8b0469c1dd3` and reverified the reused images. The [evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24963/artifacts/selective-backend-release-api) has SHA-256 `dc01db61f636bd6ae26d5f083547d462069e61251d5d8385a1025a7b69b5234e`.
+
+There is no migration, and only the enrichment worker needs replacement. The prompts are unchanged, so windows saved by the previous image are reused. Replace the worker while it is waiting for the daily quota. Drafts saved before this release keep their topics.
+
 ## Activation on Almaz
 
 1. Record the previous deployment revision, service images and queue pause state. Update the clean deployment checkout and its core submodule together. Set only `HASANARA_API_IMAGE` to the new digest from [the manifest](../release-images.json) and run `bin/compose-prod preflight`.

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "source_commit": "f04ff1dcba450dd6f7935997159e97607a5c7393",
+  "source_commit": "cbd455cfc020414233ed3efc7a2aa8b0469c1dd3",
   "images": {
-    "api": "git.subcult.tv/subculture-collective/hasanara-api@sha256:dfeba000caf8e3b4af5cb1b5b48b2f1bdc04880271476a2edb0588bd0ebbaa40",
+    "api": "git.subcult.tv/subculture-collective/hasanara-api@sha256:abcf4ee10b31615c438c9faca7fb1a137efb28427aa24e82dafcb2f1d4328fda",
     "ingest-cuda": "git.subcult.tv/subculture-collective/hasanara-ingest-cuda@sha256:a72df26041d4ffde8bc1c08855d559c8d0123c36acbc269e0cea40518b6496e5",
     "ml-cuda": "git.subcult.tv/subculture-collective/hasanara-ml-cuda@sha256:30c0f847807c9332f4aeaa99b92b52a9cf89f355c0f0b972fd97e7453a423370",
     "postgres-walg": "git.subcult.tv/subculture-collective/hasanara-postgres-walg@sha256:47e1318a8205a0d6a7d8aa80f8244f7c1c6a80bec38096b90ff6412bcb22179f",
