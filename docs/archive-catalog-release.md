@@ -46,6 +46,12 @@ Check that the drafts cover the recording, label assignments have evidence, the 
 
 Only the enrichment worker needs replacement. Leave the additive column and ledger in place on rollback.
 
+## Flash label update
+
+[Rekolekt #44](https://github.com/subculture-collective/rekolekt/pull/44) asks GLM-4.7 Flash to skip thinking on label requests. Chapter requests are unchanged. [Release 24895](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24895) built and signed the API image at `f04ff1dcba450dd6f7935997159e97607a5c7393` and reverified the reused images. The [evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24895/artifacts/selective-backend-release-api) has SHA-256 `498c831599f8f2d3463f37d8130b433c30e2a2f84ba60b620b81aee229f72468`.
+
+There is no migration, and only the enrichment worker needs replacement. On 2026-12-19 an image built from the same source passed the [staged test](#staged-flash-enrichment) on the interval that had failed. Continue with step 3 there. The worker refuses the full recording while its failure-rate check is halted. Wait for older attempts to leave the 24-hour window. Do not run `--resume-queue` to clear the check before the recording passes.
+
 ## Activation on Almaz
 
 1. Record the previous deployment revision, service images and queue pause state. Update the clean deployment checkout and its core submodule together. Set only `HASANARA_API_IMAGE` to the new digest from [the manifest](../release-images.json) and run `bin/compose-prod preflight`.
