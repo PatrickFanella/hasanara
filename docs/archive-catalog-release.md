@@ -26,6 +26,16 @@ This core revision also gives each database backup upload a five-minute limit ([
 
 Run the migration before switching the API and the archive intelligence refresher. Check the six-recording request used by the subject panel, `/api/archive/entities/new-york?limit=6&offset=0&include_related=false`, as well as the default API response. The enrichment queue uses unchanged code and does not require replacement for this release.
 
+## Free queue recovery
+
+[Rekolekt #42](https://github.com/subculture-collective/rekolekt/pull/42) caps free transcript windows at 30 minutes and retries a truncated response as two smaller requests. An isolated invalid response can park one recording without pausing the queue.
+
+[Release run 24874](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24874) built and signed the API image from `d1c97e521782b3c8113b5bbbbc84fbe2d2295cd6` and verified the reused images. The [release evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24874/artifacts/selective-backend-release-api) has SHA-256 `2627b50febe3f8fa950caaae2b39a7516d176a25de1c85e903dc168dbd2382b8`.
+
+This release targets the enrichment worker, which shares the API image. It needs no migration. Follow step 1 below and check that the paid and free queues are both paused and idle. Stop only the enrichment worker and run the pinned queue CLI with `--once --video-id` on the failed recording. Use only the approved free route, with publication and automatic approval disabled. If the test needs a shorter retry interval, apply it only to the one-off container after the job's scheduled retry time.
+
+Check that the drafts cover the recording, label assignments have evidence, the request ledger stays within the daily limit and recorded cost is zero. If any check fails, leave the free queue paused. After a successful test, run `--once --resume-queue` for `free-v1` with the worker stopped. Start only `archive-enrichment-queue` with the new digest and verify the next job. Leave the paid pause in place.
+
 ## Activation on Almaz
 
 1. Record the previous deployment revision, service images and queue pause state. Update the clean deployment checkout and its core submodule together. Set only `HASANARA_API_IMAGE` to the new digest from [the manifest](../release-images.json) and run `bin/compose-prod preflight`.
