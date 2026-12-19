@@ -1,4 +1,3 @@
-/* eslint-disable react-refresh/only-export-components -- Error boundaries must be class components. */
 import { Component, type ReactNode } from 'react';
 
 function RouteErrorFallback() {
