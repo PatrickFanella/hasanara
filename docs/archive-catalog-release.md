@@ -36,6 +36,16 @@ This release targets the enrichment worker, which shares the API image. It needs
 
 Check that the drafts cover the recording, label assignments have evidence, the request ledger stays within the daily limit and recorded cost is zero. If any check fails, leave the free queue paused. After a successful test, run `--once --resume-queue` for `free-v1` with the worker stopped. Start only `archive-enrichment-queue` with the new digest and verify the next job. Leave the paid pause in place.
 
+## Staged Flash enrichment
+
+[Rekolekt #43](https://github.com/subculture-collective/rekolekt/pull/43) separates GLM-4.7 Flash chapter and label requests. [Release 24884](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24884) built and signed the shared API image at `3b2b4b5ebe6745074fbdfbdaeb46270aae4ab872` and reverified the reused images. The [evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24884/artifacts/selective-backend-release-api) has SHA-256 `44ae49e08171d722350a012bb586fc3248b9dbaaf9a305a43b3c7d38152605f1`.
+
+1. Follow activation step 1 below. Keep both queues paused and the enrichment worker stopped. Run only the pinned migration service without dependencies, with a bounded lock timeout. Verify revision `20261219_free_diagnostics` and the nullable JSONB column `archive_free_requests.diagnostics`. Existing reservations must retain their units.
+2. Use the [isolated benchmark](../core/docs/product/topic-enrichment-benchmark.md#free-provider-canary) on the same private transcript packet. Mount the pinned core scripts read-only in the disposable worker. Check the planned interval and remaining quota before sending requests. Verify successful chapter and label responses, supporting evidence, zero spend and no archive writes. A missing reasoning count is unknown.
+3. Only after the interval passes, run the full recording once as described under [free queue recovery](#free-queue-recovery). Check the entire timeline, draft assignments and request ledger before resuming the free queue. If either test fails, preserve the pauses and inspect the [request diagnostics](../core/docs/deployment/free-inference.md#diagnose-output-limits). Keep the paid queue paused throughout.
+
+Only the enrichment worker needs replacement. Leave the additive column and ledger in place on rollback.
+
 ## Activation on Almaz
 
 1. Record the previous deployment revision, service images and queue pause state. Update the clean deployment checkout and its core submodule together. Set only `HASANARA_API_IMAGE` to the new digest from [the manifest](../release-images.json) and run `bin/compose-prod preflight`.
