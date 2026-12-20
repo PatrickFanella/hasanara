@@ -83,6 +83,14 @@ Follow steps 2 to 7 of [the backend adoption guide](backend-only-core-adoption.m
 
 There is no migration. Replace the API and the other services that use its image. The CUDA worker stays on the previous release, whose slower matching takes a few extra seconds per new transcript.
 
+## Free allowance accounting
+
+[Rekolekt #49](https://github.com/subculture-collective/rekolekt/pull/49) settles a failed free request to the tokens the provider reported, instead of its whole reservation, and charges a Workers AI 429 one unit. Over the week before, failures had held about 5,500 neurons more than they used.
+
+[Release 25023](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/25023) built and signed the API image at `d931fdc3c22bc2d8a70075ace368e7dd3972076c` and reverified the reused images.
+
+There is no migration. Replace the API, the enrichment queue and the other services that use the API image. The CUDA worker does not change.
+
 ## Activation on Almaz
 
 1. Record the previous deployment revision, service images and queue pause state. Update the clean deployment checkout and its core submodule together. Set only `HASANARA_API_IMAGE` to the new digest from [the manifest](../release-images.json) and run `bin/compose-prod preflight`.
