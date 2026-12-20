@@ -69,11 +69,19 @@ Both images come from `0dce6f9a7488e5e40de331926a30ee6ce9463ee2`:
 - [Release 24980](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24980) built and signed the API image. Its [evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24980/artifacts/selective-backend-release-api) has SHA-256 `29346a5be59f688ddeeaa958355244430139132d86137e1b5057b6ad65f1823d`.
 - [Release 24981](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24981) built and signed the CUDA worker. Its [evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24981/artifacts/selective-backend-release-ingest-cuda) has SHA-256 `e5d2d052a71b011666f56dd3b472f5339ea166f9cb37e5653cebce4a68ee0466`.
 
-Follow steps 2 to 7 of [the backend adoption guide](backend-only-core-adoption.md): drain the worker, run the migration, then replace the worker and every service that uses the API image. Afterwards, store the starts of existing broadcasts from the restarted worker container, which includes the script:
+Follow steps 2 to 7 of [the backend adoption guide](backend-only-core-adoption.md): drain the worker, run the migration, then replace the worker and every service that uses the API image. Neither image contains the backfill script, so run it from the pinned checkout on Almaz to store the starts of existing broadcasts:
 
-1. Run `python3 scripts/backfill_stream_starts.py` and read the counts. It changes nothing without `--apply`.
-2. Run it again with `--apply`.
+1. Run `docker exec -i -e PYTHONPATH=/app hasanara-api python3 /dev/stdin < core/scripts/backfill_stream_starts.py` and read the counts. It changes nothing without `--apply`.
+2. Run it again with `--apply` after `/dev/stdin`.
 3. Check the uncertain ones at `/admin/stream-starts` and add words at `/admin/dictionary`.
+
+## Faster dictionary matching
+
+[Rekolekt #47](https://github.com/subculture-collective/rekolekt/pull/47) speeds up dictionary matching, which had brought one Apply batch close to the admin page's time limit. [Rekolekt #48](https://github.com/subculture-collective/rekolekt/pull/48) makes Requeue and Retry revive a failed recording, not only its job.
+
+[Release 24988](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24988) built and signed the API image at `6c4c6e9b9b6c37e9310cceaf2a81af225fd5683f` and reverified the reused images. The [evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24988/artifacts/selective-backend-release-api) has SHA-256 `f5b236ac83fbe0d314b7d8cab03516a619894e279834a152614dfdac5eeb5d4d`.
+
+There is no migration. Replace the API and the other services that use its image. The CUDA worker stays on the previous release, whose slower matching takes a few extra seconds per new transcript.
 
 ## Activation on Almaz
 
