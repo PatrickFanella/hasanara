@@ -64,6 +64,7 @@ jobs:
       - name: Test operational alert monitor without sending
         run: |
           "${{ steps.python.outputs.python-path }}" -B scripts/operational-alerts.test.py
+          "${{ steps.python.outputs.python-path }}" -B scripts/enrichment-queue-alert.test.py
       - name: Test the web image manifest and the deployment wrapper
         run: |
           "${{ steps.python.outputs.python-path }}" -B scripts/web_manifest.test.py

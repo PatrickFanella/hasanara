@@ -1,0 +1,10 @@
+[Unit]
+Description=Check HasanAra enrichment every five minutes
+
+[Timer]
+OnBootSec=5m
+OnUnitActiveSec=5m
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

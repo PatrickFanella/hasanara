@@ -1,0 +1,18 @@
+[Unit]
+Description=Tell ntfy when HasanAra enrichment stops or recovers
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=onnwee
+UMask=0077
+StateDirectory=hasanara-enrichment-alert
+EnvironmentFile=/etc/ntfy-publisher/env
+ExecStart=/usr/bin/python3 -I /usr/local/lib/hasanara/enrichment-queue-alert.py
+TimeoutStartSec=90s
+MemoryMax=96M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
