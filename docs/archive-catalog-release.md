@@ -91,6 +91,14 @@ There is no migration. Replace the API and the other services that use its image
 
 There is no migration. Replace the API, the enrichment queue and the other services that use the API image. The CUDA worker does not change.
 
+## Chapter requests without thinking
+
+[Rekolekt #51](https://github.com/subculture-collective/rekolekt/pull/51) turns the free model's thinking off for chapters, splits a section again when it still runs over, and moves a late first chapter to the start of its section. [Rekolekt #52](https://github.com/subculture-collective/rekolekt/pull/52) stops `--requeue-run` counting waits for the daily free allowance as failed attempts.
+
+[Release 25156](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/25156) built and signed the API image at `b7666e3c28b82c99471f1220f335e6d51cd31050` and reverified the reused images.
+
+There is no migration. Replace the API, the enrichment queue and the other services that use the API image. The CUDA worker does not change. If the free queue is paused, stop the queue container, run `--once --resume-queue` and then `--once --requeue-run` for each rejected recording with the new image, and start the container again. Leave the paid queue paused.
+
 ## Activation on Almaz
 
 1. Record the previous deployment revision, service images and queue pause state. Update the clean deployment checkout and its core submodule together. Set only `HASANARA_API_IMAGE` to the new digest from [the manifest](../release-images.json) and run `bin/compose-prod preflight`.
