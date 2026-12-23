@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy the WAL-G archive from Garage on Almaz to Cloudflare R2.
+# Copy the WAL-G archive from Garage on the production server to Cloudflare R2.
 # It only adds files; R2's own rules delete old ones. Runbook: docs/offsite-backups.md
 set -Eeuo pipefail
 

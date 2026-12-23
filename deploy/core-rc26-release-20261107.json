@@ -17,6 +17,6 @@
   "signature_provenance_sbom": "verified",
   "schema_revision": "20261107_caption_overshadowed -> 20261107_speaker_people (five migrations: transcript_engine, chat_messages, speaker_centroids, segment_corrections, speaker_people); new tables, nullable transcript columns and segments triggers, no table rewrites",
   "feature_flags": "all new features default off: TRANSCRIPT_CORRECTIONS_ENABLED, CHAT_REPLAY_ENABLED, PODCAST_FEED_ENABLED, SPEAKER_AUTO_MATCH_ENABLED, MODEL_UPGRADE_TARGET_MODEL, CHANNEL_SYNC_CONFIG, DIARIZATION_REFETCH_AUDIO",
-  "pre_deploy_smoke": "on Almaz: API image imports app.main and the corrections routes and ships the five migrations; ingest image imports worker.loop, channel_sync, whisper_runner and native_pipeline",
+  "pre_deploy_smoke": "on the production server: API image imports app.main and the corrections routes and ships the five migrations; ingest image imports worker.loop, channel_sync, whisper_runner and native_pipeline",
   "frontend": "src/types/generated/api.ts regenerated from core docs/api/openapi.json; the web image is not redeployed by this change"
 }

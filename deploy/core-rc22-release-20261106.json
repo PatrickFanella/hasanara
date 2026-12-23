@@ -15,7 +15,7 @@
   "reused_artifacts_reverified": true,
   "signature_provenance_sbom": "verified",
   "schema_revision": "20261106_segment_words (applied by this rollout)",
-  "pre_deploy_smoke": "on Almaz: API image imports app.main and ships the migration; ingest image imports worker.native_pipeline with the segment_words insert and sees 1 CUDA device",
+  "pre_deploy_smoke": "on the production server: API image imports app.main and ships the migration; ingest image imports worker.native_pipeline with the segment_words insert and sees 1 CUDA device",
   "pitr_base_backup_before_migration": "base_000000020000018100000028 (2026-11-06T17:27:04Z)",
   "database_settings_20261106": {
     "shared_buffers": "128MB -> 4GB",

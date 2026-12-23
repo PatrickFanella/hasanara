@@ -1,6 +1,6 @@
 # Enrichment pause alert
 
-`hasanara-enrichment-queue-alert.timer` runs on Almaz every five minutes. It checks that the enrichment container is running and that the `free-v1` queue is not paused, and posts to the ntfy topic `homelab` when that changes. A problem must be seen twice in a row, so an alert arrives within about ten minutes and a container restart stays quiet. A failed delivery is tried again on the next run. The database is only read.
+`hasanara-enrichment-queue-alert.timer` runs on the production server every five minutes. It checks that the enrichment container is running and that the `free-v1` queue is not paused, and posts to the ntfy topic `homelab` when that changes. A problem must be seen twice in a row, so an alert arrives within about ten minutes and a container restart stays quiet. A failed delivery is tried again on the next run. The database is only read.
 
 The message names the reason. `consecutive_failures` means three recordings in a row were rejected. Find out why before resuming the queue. Waiting for the daily free allowance is not a pause and sends nothing.
 

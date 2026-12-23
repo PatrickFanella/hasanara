@@ -8,14 +8,14 @@ The core API serves at the root (`/site`, `/videos`, `/search/...`); Caddy's `ha
 
 Current operational constraints:
 
-- Almaz runs ingestion with the GTX 1080 and CUDA/int8. Drain the worker before adopting backend images or migrations, then recreate it from the adopted manifest after the backend checks pass.
+- The production server runs ingestion with the GTX 1080 and CUDA/int8. Drain the worker before adopting backend images or migrations, then recreate it from the adopted manifest after the backend checks pass.
 - `hasanara-api` runs the incident image. A release that includes PR 48 replaces it.
 
 Variables used throughout:
 
 ```bash
 TAG=v0.1.0-rc.NN                                   # the backend-only release
-DEPLOY=/mnt/spektr/server/projects/hasanara-deploy  # on Almaz
+DEPLOY=$SERVER_ROOT/projects/hasanara-deploy  # on the production server
 ```
 
 ## 1. Prepare the adoption pull request (workstation)
@@ -68,7 +68,7 @@ tea pr create --login subcult-agent --repo subculture-collective/hasanara --head
 tea pr merge --login subcult-agent --repo subculture-collective/hasanara <number>
 ```
 
-## 2. Record pre-deploy state (Almaz)
+## 2. Record pre-deploy state (the production server)
 
 ```bash
 cd $DEPLOY
@@ -88,7 +88,7 @@ bin/compose-prod maintenance pitr-base-backup --approved
 bin/compose-prod maintenance pitr-list-backups --approved | tail -3 | tee $ev/pitr.before
 ```
 
-## 3. Drain the worker (Almaz)
+## 3. Drain the worker (the production server)
 
 Drain the active local worker before adopting the backend release. Its production stop grace period allows an active job to finish:
 
@@ -99,7 +99,7 @@ docker inspect --format '{{.State.Status}}' hasanara-worker  # expect exited
 
 Restart it from the adopted manifest after the backend checks in step 5 pass.
 
-## 4. Deploy backend images (Almaz)
+## 4. Deploy backend images (the production server)
 
 ```bash
 cd $DEPLOY
@@ -133,7 +133,7 @@ guarded up -d --no-deps --no-build --pull always api analytics-retention summary
 
 If `postgres-walg` or `redis` digests changed (compare `$ev/env.prod.before` with `.env.prod`), recreating `db`, `backup` or `redis` restarts the database or cache. That needs a separate, agreed maintenance window: `guarded up -d --no-deps --no-build --pull always db backup redis`.
 
-## 5. Verify (outside and on Almaz)
+## 5. Verify (outside and on the production server)
 
 ```bash
 docker ps -a --filter name=hasanara-worker --format '{{.Names}} {{.Status}}'   # drained; restarted in step 6
@@ -151,9 +151,9 @@ bin/compose-prod logs --since 15m api migrations summary-refresher 2>&1 | grep -
 bin/compose-prod maintenance pitr-archive-status --approved
 ```
 
-Search for "people" must return 200 well under the frontend's ten-second request timeout; on October 3 it timed out at 90 s. Open search, an episode, about and support in a browser in both editions. Dozor's operational alert monitor should record two healthy scheduled checks.
+Search for "people" must return 200 well under the frontend's ten-second request timeout; on October 3 it timed out at 90 s. Open search, an episode, about and support in a browser in both editions. The monitoring host's operational alert monitor should record two healthy scheduled checks.
 
-## 6. Restart the worker from the adopted manifest (Almaz)
+## 6. Restart the worker from the adopted manifest (the production server)
 
 Use the same guarded Compose configuration and pinned ingest image as the backend release:
 
@@ -166,7 +166,7 @@ docker logs --since 10m hasanara-worker 2>&1 | tail -20
 
 Verify a fresh database heartbeat, the intended ingest image, CUDA model loading and a representative transcription. A running container alone does not establish successful ingestion.
 
-## 7. Rollback (Almaz)
+## 7. Rollback (the production server)
 
 Without new migrations (`alembic_version` equals `$ev/alembic.before`):
 
@@ -186,4 +186,4 @@ python3 ~/.local/state/hasanara/availability-20261003/apply.py --apply
 git switch main   # once the cause is fixed and main is redeployable
 ```
 
-With new migrations, image rollback alone is not enough: restore the database from the step 2 base backup following the core disaster-recovery runbook, then roll back the images as above. Record the outcome in Machinum's HasanAra reports.
+With new migrations, image rollback alone is not enough: restore the database from the step 2 base backup following the core disaster-recovery runbook, then roll back the images as above. Record the outcome in the private operations notes.

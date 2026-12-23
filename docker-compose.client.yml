@@ -24,7 +24,7 @@ services:
         # disable new swap allocations while leaving room for query work.
         mem_limit: 16g
         memswap_limit: 16g
-        # Favor interactive searches during CPU contention on Almaz.
+        # Favor interactive searches during CPU contention on the production server.
         cpu_shares: 4096
         ports: !override
             - 10.0.0.200:15432:5432

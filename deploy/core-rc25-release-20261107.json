@@ -10,6 +10,6 @@
   "reused_artifacts_reverified": true,
   "signature_provenance_sbom": "verified",
   "schema_revision": "20261107_caption_overshadowed (unchanged; no migration)",
-  "pre_deploy_smoke": "on Almaz: API image imports app.main, WARMED_TTL_SECONDS=25200, refresh_topic_mentions streams through query_stream",
+  "pre_deploy_smoke": "on the production server: API image imports app.main, WARMED_TTL_SECONDS=25200, refresh_topic_mentions streams through query_stream",
   "pre_release_proof": "patched refresh_topic_mentions run against live data inside the refresher container (3.4 GiB limit), rolled back: 21 topics, 883,923 mentions, 819 s, peak RSS 1.29 GiB"
 }

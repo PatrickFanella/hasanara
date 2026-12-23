@@ -2,12 +2,12 @@
 # Run HasanAra's AWS split deployment. Runbook: docs/aws-hosting.md
 #
 # On the AWS host:
-#   seed      download the latest Almaz base backup into an empty data directory
-#   follow    start only the database, replaying Almaz's WAL archive
-#   promote   make the database writable (cutover; Almaz must be stopped first)
+#   seed      download the latest production-server base backup into an empty data directory
+#   follow    start only the database, replaying the production server's WAL archive
+#   promote   make the database writable (cutover; the production server must be stopped first)
 #   up        start the full AWS stack on a promoted database
 #   pull|ps|logs|images|config|exec ...   plain Compose commands
-# On Almaz after cutover:
+# On the production server after cutover:
 #   worker    start only the GPU worker and its media cleanup, connected to the AWS database
 set -Eeuo pipefail
 
@@ -42,10 +42,10 @@ require_separate_archives() {
     local source target endpoint
     source=$(setting SOURCE_WALG_S3_PREFIX); target=$(setting WALG_S3_PREFIX)
     [[ -n $source && -n $target ]] || die 'SOURCE_WALG_S3_PREFIX and WALG_S3_PREFIX must both be set'
-    [[ ${source%/} != "${target%/}" ]] || die 'WALG_S3_PREFIX must differ from SOURCE_WALG_S3_PREFIX, or AWS would overwrite the Almaz backups'
+    [[ ${source%/} != "${target%/}" ]] || die 'WALG_S3_PREFIX must differ from SOURCE_WALG_S3_PREFIX, or AWS would overwrite the production-server backups'
     endpoint=$(setting AWS_ENDPOINT)
     [[ -n $endpoint && $endpoint != http://minio:* && $endpoint != "$(setting SOURCE_AWS_ENDPOINT)" ]] \
-        || die 'AWS_ENDPOINT must be the new off-site storage, not the Garage server on Almaz'
+        || die 'AWS_ENDPOINT must be the new off-site storage, not the Garage server on the production server'
 }
 # The database files belong to the container's postgres user, so look from inside.
 in_data_dir() {
@@ -75,7 +75,7 @@ case $command in
         follow up -d --no-deps db
         ;;
     promote)
-        [[ ${1:-} == --almaz-is-stopped ]] || die 'stop all writers on Almaz first, then run: promote --almaz-is-stopped'
+        [[ ${1:-} == --primary-is-stopped ]] || die 'stop all writers on the production server first, then run: promote --primary-is-stopped'
         [[ $(follow exec -T db psql -U postgres -d transcripts -Atc 'SELECT pg_promote(true, 300)') == t ]] \
             || die 'promotion failed'
         ;;
@@ -83,7 +83,7 @@ case $command in
         require_separate_archives
         # shellcheck disable=SC2016
         in_data_dir '[ -s "$PGDATA/PG_VERSION" ] && [ ! -e "$PGDATA/standby.signal" ]' \
-            || die 'the database is missing or still following Almaz; finish seed, follow and promote first'
+            || die 'the database is missing or still following the production server; finish seed, follow and promote first'
         stack up -d --no-build
         ;;
     worker) worker up -d --no-build --no-deps worker media-cleanup ;;

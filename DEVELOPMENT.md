@@ -8,15 +8,15 @@ This repository builds and deploys [HasanAra](https://hasanara.tv), a searchable
 | --- | --- |
 | `core/` | Rekolekt at the deployed release's `source_commit` |
 | `frontend/`, `e2e/` | HasanAra's web frontend and its browser tests, imported from Rekolekt `19124a7` ([provenance](frontend/SOURCE.md)) |
-| `docker-compose.client.yml` | HasanAra overlay for the core `hasanara` project: origins, OAuth callback requirements, Almaz port bindings, `management` and `dev` networks, HasanAbi VOD channels, and brand mounts. Its `frontend` entry is an inert stub (`scale: 0`) that the core `19124a7` preflight requires |
-| `docker-compose.web.yml` | HasanAra's web container in its own Compose project, `hasanara-web`: container `hasanara-web` on the `management` network, `10.0.0.200:5173`, brand mounts |
+| `docker-compose.client.yml` | HasanAra overlay for the core `hasanara` project: origins, OAuth callback requirements, production-server private-address port bindings, `management` and `dev` networks, HasanAbi VOD channels, and brand mounts. Its `frontend` entry is an inert stub (`scale: 0`) that the core `19124a7` preflight requires |
+| `docker-compose.web.yml` | HasanAra's web container in its own Compose project, `hasanara-web`: container `hasanara-web` on the `management` network, a private-address binding on port 5173, brand mounts |
 | `branding/brand.json`, `branding/assets/` | Public brand profile and Piker Broadcasting Service artwork (`logo.svg`, `favicon.svg`, `badge.svg`, `social-card.svg`) |
 | `branding/social-card.source.svg` | Editable social card with live text. `branding/assets/social-card.svg` is its outlined export |
 | `release-images.json` | The deployed core release manifest, copied unchanged when a core release is adopted. Backend images come from here |
 | `web-image.json` | HasanAra's web image: digest, source commit and `frontend/` tree. Written by the web image workflow |
 | `bin/compose-prod` | Runs the core's guarded production helper for this directory; `web-preflight`, `deploy-web` and `web` manage the web project |
-| `bin/compose-aws`, `deploy/aws/` | Prepared [AWS split hosting](docs/aws-hosting.md): site and database on EC2, GPU worker on Almaz. Not deployed |
-| `deploy/offsite-backup/` | Hourly copy of the database backups from Almaz to Cloudflare R2. See [off-site backups](docs/offsite-backups.md) |
+| `bin/compose-aws`, `deploy/aws/` | Prepared [AWS split hosting](docs/aws-hosting.md): site and database on EC2, GPU worker on the production server. Not deployed |
+| `deploy/offsite-backup/` | Hourly copy of the database backups from the production server to Cloudflare R2. See [off-site backups](docs/offsite-backups.md) |
 | `scripts/operational-alerts.py` | [Operator email alerts](docs/operational-email.md) for availability and recovery |
 | `scripts/validate.py` | Validates the profile, overlay and web project against the pinned core without secrets |
 
@@ -50,7 +50,7 @@ Pull request CI (`.github/workflows/mirror-ci.yml`, on the GitHub copy) builds t
 
 Every mirrored push to `main` runs the deployment planner, including documentation changes. A newer merge can supersede an image before it activates. Before skipping publication, the planner checks the [live revision](https://hasanara.tv/build-info.json) for outstanding web changes and includes them in the latest run. If it cannot establish that revision, the check fails visibly.
 
-After successful publication, the deployment job pulls that exact digest and sends it to Almaz through the app-specific forced-command SSH receiver from the private `subculture-collective/fleet-deploy` repository. Its host profile selects only the existing `hasanara-web` container and retains its runtime settings, brand mounts, port, and network. The receiver refuses stale main revisions, verifies the public `/build-info.json` against the image, and restores the previous image if activation or readiness fails. Backend services and data keep their separate release procedure. PRs cannot activate production.
+After successful publication, the deployment job pulls that exact digest and sends it to the production server through the app-specific forced-command SSH receiver from the private `subculture-collective/fleet-deploy` repository. Its host profile selects only the existing `hasanara-web` container and retains its runtime settings, brand mounts, port, and network. The receiver refuses stale main revisions, verifies the public `/build-info.json` against the image, and restores the previous image if activation or readiness fails. Backend services and data keep their separate release procedure. PRs cannot activate production.
 
 The homelab operator owns the `HOMELAB_DEPLOY_KEY` and pinned `HOMELAB_KNOWN_HOSTS` secrets; the initial key rotation deadline is 2027-02-03. Register and test the receiver and secrets before merging the pipeline. Private host receipts retain the receiver revision, key fingerprint, previous image IDs, and exact rollback commands. Keep those release files and images for recovery, and inspect subsequent deployments before using a recorded rollback.
 
@@ -117,9 +117,9 @@ The validator renders the full production Compose model with inert values and ap
 2. Here, check out that release's `source_commit` in `core`, save its manifest unchanged as `release-images.json`, and run `npm --prefix frontend run api:check` (regenerate the types with `api:generate` if the API changed). Commit the submodule pointer with the manifest, and open a pull request.
 3. After merge, on the host: `git pull --recurse-submodules`, then `bin/compose-prod preflight` and `bin/compose-prod deploy`.
 
-For the first backend-only release, follow [the prepared adoption steps](docs/backend-only-core-adoption.md) instead: they keep the stopped Almaz worker stopped and replace the October 3 incident API image.
+For the first backend-only release, follow [the prepared adoption steps](docs/backend-only-core-adoption.md) instead: they keep the stopped production-server worker stopped and replace the October 3 incident API image.
 
-The core preflight fails unless both trees are clean, the core checkout matches the manifest's `source_commit`, and every rendered image matches the manifest. It covers the `hasanara` project only; the web container is outside it. See the core [client branding guide](core/docs/deployment/client-branding.md#production-deployment-layout) for the layout contract, and [the Almaz cutover runbook](docs/almaz-cutover.md) for moving the running installation to this layout.
+The core preflight fails unless both trees are clean, the core checkout matches the manifest's `source_commit`, and every rendered image matches the manifest. It covers the `hasanara` project only; the web container is outside it. See the core [client branding guide](core/docs/deployment/client-branding.md#production-deployment-layout) for the layout contract, and [the production-server cutover runbook](docs/production-server-cutover.md) for moving the running installation to this layout.
 
 ## Search index maintenance
 
@@ -134,7 +134,7 @@ To return to the database default, use `RESET (gin_pending_list_limit)` in place
 
 ## Search under host load
 
-The client overlay gives PostgreSQL and the API 4096 CPU shares each. Shares affect scheduling only when processes compete for CPU. The memory ceilings are 16 GiB for PostgreSQL and 8 GiB for the API, more than twice their observed peaks on Almaz when these limits were set. Each combined memory and swap limit matches its memory ceiling so the kernel cannot swap out more pages. Pages already in swap return as the services access them.
+The client overlay gives PostgreSQL and the API 4096 CPU shares each. Shares affect scheduling only when processes compete for CPU. The memory ceilings are 16 GiB for PostgreSQL and 8 GiB for the API, more than twice their observed peaks on the production server when these limits were set. Each combined memory and swap limit matches its memory ceiling so the kernel cannot swap out more pages. Pages already in swap return as the services access them.
 
 Check each container's `memory.current`, `memory.peak` and `memory.events` under its cgroup after a large backfill or a change to database concurrency. Hitting a ceiling can cause an out-of-memory kill. To raise a ceiling without restarting, change both limits together with `docker update --memory` and `--memory-swap`, then match them in the overlay. To restore host defaults, remove the three resource settings from each service and recreate those services in a maintenance window.
 

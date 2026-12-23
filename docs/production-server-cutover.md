@@ -1,10 +1,10 @@
-# Almaz cutover to the deployment layout
+# Production-server cutover to the deployment layout
 
-**Status:** performed 2026-09-25 (outage 14:30:37–14:32:33 UTC). Production now runs from `/mnt/spektr/server/projects/hasanara-deploy`. The evidence and rollback steps are in `/mnt/spektr/server/projects/hasanara-cutover-20260925T142329Z/`. The notes below were written before the cutover; see "Lessons from the 2026-09-25 cutover" for what differed.
+**Status:** performed 2026-09-25 (outage 14:30:37–14:32:33 UTC). Production now runs from `$SERVER_ROOT/projects/hasanara-deploy`. The evidence and rollback steps are in `$SERVER_ROOT/projects/hasanara-cutover-20260925T142329Z/`. The notes below were written before the cutover; see "Lessons from the 2026-09-25 cutover" for what differed.
 
 ## Starting state (observed 2026-09-24)
 
-- Production runs from `/mnt/spektr/server/projects/hasanara`, a full application checkout of this repository's old `main` at `311ddbe` (2026-09-10), with Compose project `hasanara`.
+- Production runs from `$SERVER_ROOT/projects/hasanara`, a full application checkout of this repository's old `main` at `311ddbe` (2026-09-10), with Compose project `hasanara`.
 - That checkout has an uncommitted frontend healthcheck in `docker-compose.hasanara.yml` plus the backup `docker-compose.hasanara.yml.before-healthchecks-resume-20260924`. transcript-create `ec2418f` replaced it with a `HEALTHCHECK` in the frontend image, so the new overlay does not carry it.
 - State lives inside the checkout: `docker-volumes/` (PostgreSQL and Redis data), `data/`, `cache/`, `backups/`, `deploy-backups/`, `evidence/`, and the operator files `.env.prod` and `.env.diarization`.
 - Running images are digest-pinned `hasanara-*` release images from this repository's old release workflow. Their manifest `source_commit` is an old HasanAra commit, not a transcript-create commit, so the new preflight cannot accept them.
@@ -13,11 +13,11 @@
 
 1. transcript-create includes the deployment-directory change, and a release candidate built from it has passed its release workflow. Keep that release's verified `release-images.json`.
 2. This repository's `main` pins `core` at that release's `source_commit` and contains its `release-images.json`. CI passes.
-3. A maintenance window is agreed, and nobody else is changing the Almaz stack. The healthcheck work above shows other sessions have been operating on it.
+3. A maintenance window is agreed, and nobody else is changing the production-server stack. The healthcheck work above shows other sessions have been operating on it.
 
 ## Procedure
 
-Run on Almaz as the owning user. `OLD=/mnt/spektr/server/projects/hasanara`, `NEW=/mnt/spektr/server/projects/hasanara-deploy`, and `ARCHIVE=/mnt/spektr/server/projects/hasanara-cutover-<UTC timestamp>`. All three must be on the same filesystem so that `mv` is a rename, not a copy. Check with `stat -c %d`.
+Run on the production server as the owning user. `OLD=$SERVER_ROOT/projects/hasanara`, `NEW=$SERVER_ROOT/projects/hasanara-deploy`, and `ARCHIVE=$SERVER_ROOT/projects/hasanara-cutover-<UTC timestamp>`. All three must be on the same filesystem so that `mv` is a rename, not a copy. Check with `stat -c %d`.
 
 1. **Record rollback evidence.** In `OLD`, record `git rev-parse HEAD`, `git status --short`, `git diff`, `docker compose ... images` through `scripts/compose_prod.sh images`, and every `HASANARA_*_IMAGE` value from `.env.prod`. Store them under `ARCHIVE` with mode 700.
 2. **Back up.** Run the normal database backup, then `scripts/compose_prod.sh maintenance pitr-base-backup --approved`, and confirm with `pitr-list-backups`. Do not continue without a verified backup.
@@ -27,7 +27,7 @@ Run on Almaz as the owning user. `OLD=/mnt/spektr/server/projects/hasanara`, `NE
 6. **Move state.** `mv` `docker-volumes`, `data`, `cache`, `backups`, `deploy-backups`, `evidence`, `.env.prod` and `.env.diarization` from `OLD` to `NEW`. Do not copy the database directory, and do not use symlinks: the preflight rejects symlinked mounts.
 7. **Preflight and deploy.** In `NEW`: `bin/compose-prod preflight`, then `bin/compose-prod deploy`.
 8. **Verify.** All containers are healthy. `/api/site` returns the HasanAra profile. Login, search, a VOD page, passage sharing and `/branding/logo.svg` work through `https://hasanara.tv`. `pitr-archive-status` shows WAL archiving resumed. Running image digests match `release-images.json`.
-9. **Record.** Save the verification evidence under `ARCHIVE` and update the canonical Almaz host briefing in Ars Malefica.
+9. **Record.** Save the verification evidence under `ARCHIVE` and update the canonical production-server host briefing in the private operations notes.
 10. **Retire the old path later.** After a soak period, move `OLD` into `ARCHIVE`. `NEW` can then be renamed to the old path during another brief stop, or proxies and scripts that name the path can be updated. Check the host briefing and any cron or systemd units for references first.
 
 ## Rollback

@@ -3,7 +3,7 @@
 # validates. Run it only through bin/compose-prod, which takes the image from
 # web-image.json. Paths are relative to this deployment directory.
 #
-# Caddy on Almaz proxies hasanara.tv (through umami-site-proxy) to
+# Caddy on the edge server proxies hasanara.tv (through umami-site-proxy) to
 # hasanara-web:80 on the management network and /api/* to hasanara-api:8000;
 # keep the container name, network and host port.
 name: hasanara-web

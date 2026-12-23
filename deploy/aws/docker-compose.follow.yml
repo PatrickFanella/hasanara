@@ -1,4 +1,4 @@
-# Added by "bin/compose-aws follow" before cutover: the database replays Almaz's
+# Added by "bin/compose-aws follow" before cutover: the database replays the production server's
 # WAL archive in Garage, read-only. Archiving is off so nothing is written there.
 services:
     db:

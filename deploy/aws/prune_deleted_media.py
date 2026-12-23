@@ -1,4 +1,4 @@
-"""Delete audio left on Almaz for recordings that were removed from the archive.
+"""Delete audio left on the production server for recordings that were removed from the archive.
 
 After the split the API runs on AWS and cannot reach these files, so this job
 runs beside the worker. Like the API's own cleanup, it removes only the paths

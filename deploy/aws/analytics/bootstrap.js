@@ -1,5 +1,5 @@
 // Loads the Rybbit tracker on hasanara.tv. Keep in step with the shared
-// bootstrap.js of umami-site-proxy on Almaz.
+// bootstrap.js of umami-site-proxy on the production server.
 (() => {
   if (location.hostname !== 'hasanara.tv' || window.__subcultRybbit) return;
   // Links that sign someone in or act for them: the address itself is a secret.

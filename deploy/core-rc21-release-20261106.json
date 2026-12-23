@@ -10,5 +10,5 @@
   "reused_artifacts_reverified": true,
   "signature_provenance_sbom": "verified",
   "schema_revision": "unchanged (no migration)",
-  "pre_deploy_smoke": "on Almaz: API image imports app.main and app.search.result_cache"
+  "pre_deploy_smoke": "on the production server: API image imports app.main and app.search.result_cache"
 }

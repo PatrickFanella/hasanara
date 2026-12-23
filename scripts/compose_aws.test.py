@@ -29,8 +29,8 @@ preflight = validate.load_preflight()
 prune = load(ROOT / "deploy" / "aws" / "prune_deleted_media.py").prune
 ENV = {
     **validate.INERT_VALUES,
-    "SOURCE_WALG_S3_PREFIX": "s3://inert/almaz",
-    "SOURCE_AWS_ENDPOINT": "http://10.0.0.200:9000",
+    "SOURCE_WALG_S3_PREFIX": "s3://inert/primary",
+    "SOURCE_AWS_ENDPOINT": "http://192.0.2.200:9000",
     "SOURCE_AWS_REGION": "inert",
     "SOURCE_AWS_ACCESS_KEY_ID": "inert",
     "SOURCE_AWS_SECRET_ACCESS_KEY": "inert",
@@ -85,14 +85,14 @@ class ComposeAwsTest(unittest.TestCase):
     def test_restored_recovery_target_is_cleared(self):
         self.assertIn("recovery_target_time=", self.render()["db"]["command"])
 
-    def test_refuses_to_share_the_almaz_backup_path(self):
-        self.write_env({**ENV, "WALG_S3_PREFIX": "s3://inert/almaz/"})
+    def test_refuses_to_share_the_primary_backup_path(self):
+        self.write_env({**ENV, "WALG_S3_PREFIX": "s3://inert/primary/"})
         for command in ("seed", "follow", "up"):
             result = self.run_wrapper(command)
             self.assertEqual(result.returncode, 64)
             self.assertIn("must differ", result.stderr)
 
-    def test_refuses_to_store_aws_backups_on_almaz(self):
+    def test_refuses_to_store_aws_backups_on_primary(self):
         for endpoint in ("http://minio:9000", ENV["SOURCE_AWS_ENDPOINT"]):
             self.write_env({**ENV, "AWS_ENDPOINT": endpoint})
             result = self.run_wrapper("up")

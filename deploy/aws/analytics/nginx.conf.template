@@ -1,5 +1,5 @@
 # Adds the Rybbit tracker to pages and serves it from the site's own origin,
-# which the Content-Security-Policy requires. Mirrors umami-site-proxy on Almaz.
+# which the Content-Security-Policy requires. Mirrors umami-site-proxy on the production server.
 server {
     listen 8080;
     access_log off;

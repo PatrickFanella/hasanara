@@ -2,7 +2,7 @@ name: Mirror CI
 run-name: Mirror CI ${{ github.sha }}
 # Pull request verification. GitHub subculture-collective is the source: this
 # runs on every pushed branch except main, and branch protection requires
-# "Mirror CI gate" before a pull request can merge. Kvant mirrors main to
+# "Mirror CI gate" before a pull request can merge. A mirror job copies main to
 # Gitea, where .gitea/workflows run the main-branch jobs.
 'on':
   push:

@@ -1,7 +1,7 @@
 {
   "core_source_commit": "587dd24a3ab2126de02c58ef03d551e4b5389fbd",
   "core_source_branch": "fix/anonymous-search-budget-20261011",
-  "core_worktree": "/home/onnwee/.local/state/hasanara/search-budget-20261011/core",
+  "core_worktree": "~/.local/state/hasanara/search-budget-20261011/core",
   "base_image": "sha256:e9317e730e1a9a8fc99fc5b186605339659c94c0c5a1838b41796ce0104fc9a2",
   "deployed_image": "sha256:ea2fc5521e91de43e2f55358918db322257babea1946464199baf9cc89849bd5",
   "files_sha256": {

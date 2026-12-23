@@ -1,5 +1,5 @@
-# AWS host overlay, applied last by bin/compose-aws. It replaces Almaz's
-# bindings, networks and memory limits, leaves the GPU worker on Almaz, and adds
+# AWS host overlay, applied last by bin/compose-aws. It replaces the production server's
+# bindings, networks and memory limits, leaves the GPU worker on the production server, and adds
 # the web container, Caddy and a Cloudflare Tunnel. Images stay digest-pinned.
 networks:
     management: !override
@@ -52,9 +52,9 @@ services:
             BACKUP_RETENTION_WEEKLY: '1'
             BACKUP_RETENTION_MONTHLY: '1'
 
-    # Runs on Almaz: deploy/aws/docker-compose.worker.yml.
+    # Runs on the production server: deploy/aws/docker-compose.worker.yml.
     worker:
-        profiles: [almaz-only]
+        profiles: [primary-only]
 
     web:
         image: ${HASANARA_WEB_IMAGE:?run through bin/compose-aws}

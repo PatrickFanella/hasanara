@@ -69,7 +69,7 @@ Both images come from `0dce6f9a7488e5e40de331926a30ee6ce9463ee2`:
 - [Release 24980](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24980) built and signed the API image. Its [evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24980/artifacts/selective-backend-release-api) has SHA-256 `29346a5be59f688ddeeaa958355244430139132d86137e1b5057b6ad65f1823d`.
 - [Release 24981](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24981) built and signed the CUDA worker. Its [evidence ZIP](https://git.subcult.tv/subculture-collective/rekolekt/actions/runs/24981/artifacts/selective-backend-release-ingest-cuda) has SHA-256 `e5d2d052a71b011666f56dd3b472f5339ea166f9cb37e5653cebce4a68ee0466`.
 
-Follow steps 2 to 7 of [the backend adoption guide](backend-only-core-adoption.md): drain the worker, run the migration, then replace the worker and every service that uses the API image. Neither image contains the backfill script, so run it from the pinned checkout on Almaz to store the starts of existing broadcasts:
+Follow steps 2 to 7 of [the backend adoption guide](backend-only-core-adoption.md): drain the worker, run the migration, then replace the worker and every service that uses the API image. Neither image contains the backfill script, so run it from the pinned checkout on the production server to store the starts of existing broadcasts:
 
 1. Run `docker exec -i -e PYTHONPATH=/app hasanara-api python3 /dev/stdin < core/scripts/backfill_stream_starts.py` and read the counts. It changes nothing without `--apply`.
 2. Run it again with `--apply` after `/dev/stdin`.
@@ -99,7 +99,7 @@ There is no migration. Replace the API, the enrichment queue and the other servi
 
 There is no migration. Replace the API, the enrichment queue and the other services that use the API image. The CUDA worker does not change. If the free queue is paused, stop the queue container, run `--once --resume-queue` and then `--once --requeue-run` for each rejected recording with the new image, and start the container again. Leave the paid queue paused.
 
-## Activation on Almaz
+## Activation on the production server
 
 1. Record the previous deployment revision, service images and queue pause state. Update the clean deployment checkout and its core submodule together. Set only `HASANARA_API_IMAGE` to the new digest from [the manifest](../release-images.json) and run `bin/compose-prod preflight`.
 2. Run the pinned migrations service before switching API traffic. The API-only deployment command skips dependencies. For the free enrichment release, confirm revision `20261218_free_inference` and the new `archive_free_requests` table. Builds with [Rekolekt #40](https://github.com/subculture-collective/rekolekt/pull/40) require revision `20261218_subject_connections` and the `archive_subject_connections` table before starting either the API or the refresher. For upgrades from before the catalog release, also check the merge and approval indexes added by `20261218_merged_labels`.

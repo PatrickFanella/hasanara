@@ -10,5 +10,5 @@
   "reused_artifacts_reverified": true,
   "signature_provenance_sbom": "verified",
   "schema_revision": "unchanged (no migration)",
-  "pre_deploy_smoke": "on Almaz: API image imports app.main, has warm_topic_mention_maps, the caption-only filter and a 7200 s result TTL; the refresher script calls the warm-up"
+  "pre_deploy_smoke": "on the production server: API image imports app.main, has warm_topic_mention_maps, the caption-only filter and a 7200 s result TTL; the refresher script calls the warm-up"
 }

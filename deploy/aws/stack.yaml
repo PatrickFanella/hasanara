@@ -1,13 +1,13 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   HasanAra public site and database on one EC2 host - one host over RDS/ECS because the
-  existing Compose stack runs unchanged at about half the cost. Transcription stays on Almaz.
+  existing Compose stack runs unchanged at about half the cost. Transcription stays on the production server.
 
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
   com.aws.cloudformation.Context:
-    arch: Cloudflare Tunnel -> EC2 (Compose, EBS data) <- Tailscale <- Almaz GPU worker; backups -> Cloudflare R2
+    arch: Cloudflare Tunnel -> EC2 (Compose, EBS data) <- Tailscale <- production-server GPU worker; backups -> Cloudflare R2
     must:
       - no inbound security group rules; web enters by tunnel, admin by Session Manager, DB by Tailscale
       - no secrets in template, parameters or user data

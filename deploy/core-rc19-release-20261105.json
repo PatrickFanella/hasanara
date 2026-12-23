@@ -20,5 +20,5 @@
     "api",
     "ingest-cuda"
   ],
-  "rc20_pre_deploy_smoke": "on Almaz: API image imports app.main; ingest image sees 1 CUDA device with int8, Pillow 13.0.0"
+  "rc20_pre_deploy_smoke": "on the production server: API image imports app.main; ingest image sees 1 CUDA device with int8, Pillow 13.0.0"
 }
